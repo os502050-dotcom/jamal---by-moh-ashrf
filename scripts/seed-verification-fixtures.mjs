@@ -18,7 +18,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 const DATABASE_ID = process.env.VERIFY_DATABASE_ID || 'ai-studio-f51477a9-6e6e-48c9-8400-fe0c4a744e99';
 const ORG_ID = process.env.VERIFY_ORG_ID || 'jamal-khair-main';
 const TEST_EMAIL = 'readiness-check@jamal-alkhair.local';
-const TEST_PASSWORD = 'VerifyReadiness2026!';
+const TEST_PASSWORD = process.env.VERIFY_TEST_PASSWORD || 'VerifyReadiness2026!';
 const MARKER = '_verificationFixture';
 
 const purge = process.argv.includes('--purge');
