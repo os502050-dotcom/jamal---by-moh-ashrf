@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import * as enterprise from '../components/enterprise';
+
+const required=['Card','Panel','Section','Divider','Badge','Avatar','Statistic','KpiCard','MetricCard','FinancialSummaryCard','ChartContainer','ChartToolbar','ChartLegend','EmptyState','ErrorState','LoadingState','ResultState','Progress','LinearProgress','CircularProgress','StatusIndicator','Tabs','Breadcrumb','Pagination','StepIndicator','WizardNavigation','SectionNavigation','PageHeader','Toolbar','Modal','ConfirmDialog','Drawer','Popover','Tooltip','DropdownMenu','ContextMenu','Alert','InlineAlert','Toast','NotificationBanner','Callout','SearchBox','FilterBar','AdvancedFilterPanel','DateRangeField','MoneyField','FileUpload','TagInput','EnterpriseDataTable','ResponsiveTable','SortableHeader','ColumnVisibility','ColumnResize','TablePagination','TableSelection','BulkSelection','RowActions','StickyHeader','LoadingTable','EmptyTable','ApprovalTimeline','AuditTimeline','ActivityFeed','StatusTimeline','WorkflowStepper','ApprovalBadge','DecisionCard','ReviewPanel','ReportHeader','ReportFilters','ExportToolbar','PrintLayoutContainer','SummaryBlocks','FinancialTotals'] as const;
+
+describe('enterprise public contract',()=>{
+  it('exports every requested enterprise component',()=>{for(const name of required)expect(enterprise[name],name).toBeDefined();expect(required).toHaveLength(74)});
+  it('uses semantic CSS variables without hardcoded colors, inline styles, or important overrides',()=>{const css=readFileSync('src/design-system/styles/enterprise.css','utf8');expect(css).not.toMatch(/#[0-9a-f]{3,8}|rgb\(/i);expect(css).not.toContain('!important');const sources=['DataDisplay','DataEntry','Feedback','Navigation','Overlay','Reports','Tables','Workflow'].map(name=>readFileSync(`src/design-system/components/enterprise/${name}.tsx`,'utf8')).join('\n');expect(sources).not.toMatch(/style\s*=/)});
+  it('contains responsive, print and logical RTL contracts',()=>{const css=readFileSync('src/design-system/styles/enterprise.css','utf8');expect(css).toContain('@media (max-width: 48rem)');expect(css).toContain('@media print');expect(css).toContain('inset-inline');expect(css).toContain('border-inline');expect(css).not.toMatch(/\b(left|right)\s*:/)});
+});

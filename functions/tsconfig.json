@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "baseUrl": "..",
+    "paths": {
+      "../../shared/*": ["shared/*"],
+      "../../server/*": ["server/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "../shared/ai-admin/**/*.ts", "../server/aiAdmin/**/*.ts"]
+}

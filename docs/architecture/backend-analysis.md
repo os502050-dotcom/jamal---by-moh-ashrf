@@ -1,0 +1,3 @@
+# Backend Analysis
+
+Current Express modularization is a good migration seam: routes, middleware, services, AI, email, and bootstrap are already separated. The principal coupling is Firebase Admin Firestore/Auth in route handlers and services, plus scripts that perform direct administrative writes. Target boundaries: controllers → DTO validation → application services → repositories → Prisma; auth middleware → JWT/refresh-token service; object storage adapter; email adapter; AI adapter; audit/event publisher. Add structured logging, correlation IDs, idempotency keys, centralized errors, and transactional service methods.

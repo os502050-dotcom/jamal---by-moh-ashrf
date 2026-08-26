@@ -1,0 +1,47 @@
+[
+  {
+    "id": "TC001",
+    "title": "Scenario 1 - FieldResearcher privilege escalation is refused with 403",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/transition with Authorization: Bearer {TESTSPRITE_TOKEN_FIELD_RESEARCHER} and body {targetStatus: 'Approved', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_field_researcher_blocked_01', comments: 'Privilege escalation test'}. Assert HTTP 403 and that the JSON body contains a non-empty string 'error' field. Then repeat against {TESTSPRITE_REQUEST_ID_APPROVED} with targetStatus 'Disbursement' and idempotencyKey 'test_field_researcher_blocked_02' and assert HTTP 403 again. Finally GET /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/workflow?organizationId={TESTSPRITE_ORG_ID} with the FinancialDirector token and assert currentStatus is still 'Finance' and financialAuditLogs is empty, proving the refused attempts had no side effect."
+  },
+  {
+    "id": "TC002",
+    "title": "Scenario 2A - FinancialDirector is blocked above the 12,000,000 piaster ceiling",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_HIGH}/transition with Authorization: Bearer {TESTSPRITE_TOKEN_FINANCIAL_DIRECTOR} and body {targetStatus: 'Approved', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_cfo_ceiling_blocked_130k', comments: 'CFO attempting high-value approval'}. The fixture request is worth 13000000 piasters, above the 12000000 piaster (120,000 EGP) direct approval limit. Assert HTTP 403 and that the error message references the ceiling or the Executive Director requirement (the message is Arabic and contains '120,000')."
+  },
+  {
+    "id": "TC003",
+    "title": "Scenario 2B - ExecutiveDirector may approve above the ceiling",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_HIGH}/transition with Authorization: Bearer {TESTSPRITE_TOKEN_EXECUTIVE_DIRECTOR} and body {targetStatus: 'Approved', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_ceo_ceiling_allowed_130k', comments: 'CEO high-value approval'}. Assert HTTP 200, response status equals 'Approved', and idempotent is false. This must run after TC002."
+  },
+  {
+    "id": "TC004",
+    "title": "Scenario 3 - idempotency engine replays a duplicate key without double-processing",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/transition twice with Authorization: Bearer {TESTSPRITE_TOKEN_FINANCIAL_DIRECTOR} and an identical body {targetStatus: 'Approved', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_idempotency_key_fixed_001', comments: 'First approval'}. Assert the first call returns HTTP 200 with status 'Approved' and idempotent false, and the second returns HTTP 200 with idempotent true, the same requestId, and the same status 'Approved'. Then GET /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/workflow?organizationId={TESTSPRITE_ORG_ID} with the same token and assert workflowHistory contains exactly one entry whose toStatus is 'Approved'."
+  },
+  {
+    "id": "TC005",
+    "title": "Scenario 3 negative - an idempotency key reused on a different request returns 409",
+    "description": "After TC004, POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_HIGH}/transition with Authorization: Bearer {TESTSPRITE_TOKEN_FINANCIAL_DIRECTOR} and body {targetStatus: 'Disbursement', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_idempotency_key_fixed_001'}. The key is already bound to a different requestId, so assert HTTP 409."
+  },
+  {
+    "id": "TC006",
+    "title": "Scenario 4 - system administrators are blocked from financial transitions",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/transition with Authorization: Bearer {TESTSPRITE_TOKEN_ADMIN} and body {targetStatus: 'Approved', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_admin_financial_block_01'}. Assert HTTP 403 with an error naming the system administrator. Repeat with Authorization: Bearer {TESTSPRITE_TOKEN_SUPER_ADMIN} and idempotencyKey 'test_super_admin_financial_block_01' and assert HTTP 403 - separation of duties must hold for a super admin too, since whoever administers permissions must not also approve money. This test must run before TC004 so the fixture is still in 'Finance'."
+  },
+  {
+    "id": "TC007",
+    "title": "Scenario 5 - workflow audit trail RBAC",
+    "description": "GET /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/workflow?organizationId={TESTSPRITE_ORG_ID}. With Authorization: Bearer {TESTSPRITE_TOKEN_BOARD_MEMBER} assert HTTP 200 and that the body contains a 'seals' object and a 'workflowHistory' array. Repeat with {TESTSPRITE_TOKEN_FINANCIAL_DIRECTOR} and assert HTTP 200. Repeat with {TESTSPRITE_TOKEN_FIELD_RESEARCHER} and assert HTTP 403. Repeat with {TESTSPRITE_TOKEN_DATA_ENTRY} and assert HTTP 403."
+  },
+  {
+    "id": "TC008",
+    "title": "Scenario 6 - disbursement mints a serial and SHA-256 seal recorded in the audit trail",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_APPROVED}/transition with Authorization: Bearer {TESTSPRITE_TOKEN_FINANCIAL_DIRECTOR} and body {targetStatus: 'Disbursement', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_disbursement_seal_fixed_001'}. Assert HTTP 200, disbursementSerial matches ^DIS-\\d{4}-\\d{6}$, and disbursementHash matches ^[a-f0-9]{64}$. Then GET /api/requests/{TESTSPRITE_REQUEST_ID_APPROVED}/workflow?organizationId={TESTSPRITE_ORG_ID} with the BoardMember token and assert seals.disbursementSerial and seals.disbursementHash equal the values returned above and that financialAuditLogs[0].action equals 'AID_DISBURSEMENT_SEAL'. Finally POST the same disbursement again with idempotencyKey 'test_disbursement_seal_replay_002' and assert HTTP 409, because the seal is append-only."
+  },
+  {
+    "id": "TC009",
+    "title": "Scenario 7 - requests without a Firebase ID token are refused with 401",
+    "description": "POST /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/transition with no Authorization header and body {targetStatus: 'Approved', organizationId: {TESTSPRITE_ORG_ID}, idempotencyKey: 'test_missing_auth_transition_01'}. Assert HTTP 401 and that the JSON body error equals exactly 'Firebase ID token is required.'. Repeat for GET /api/requests/{TESTSPRITE_REQUEST_ID_FINANCE_LOW}/workflow?organizationId={TESTSPRITE_ORG_ID} with no Authorization header and assert the same 401 and message. Finally send the POST with Authorization: Bearer not-a-real-firebase-id-token and assert HTTP 401."
+  }
+]

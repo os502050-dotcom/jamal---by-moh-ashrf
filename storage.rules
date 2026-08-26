@@ -1,0 +1,161 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.isSuperAdmin == true;
+    }
+
+    function isApproved() {
+      return isSignedIn() && request.auth.token.status == "Approved";
+    }
+
+    function isOrgMember(orgId) {
+      return isSuperAdmin() ||
+        (
+          isApproved() &&
+          (
+            request.auth.token.organizationId == orgId ||
+            (
+              request.auth.token.accessibleOrganizations is list &&
+              request.auth.token.accessibleOrganizations.hasAny([orgId])
+            )
+          )
+        );
+    }
+
+    function roleHasPermission(permission) {
+      return isSuperAdmin() ||
+        request.auth.token.role == "Admin" ||
+        (request.auth.token.role == "ExecutiveDirector" && [
+          "view_beneficiaries", "edit_beneficiaries", "view_secret_cases", "create_aid_requests",
+          "approve_inspection", "approve_finance", "manage_budget", "view_reports",
+          "access_board_reports", "manage_documents", "send_messages"
+        ].hasAny([permission])) ||
+        (request.auth.token.role == "AdministrativeDirector" && [
+          "view_beneficiaries", "edit_beneficiaries", "create_aid_requests", "view_reports",
+          "manage_documents", "send_messages", "manage_meetings"
+        ].hasAny([permission])) ||
+        (request.auth.token.role == "FinancialDirector" && [
+          "view_beneficiaries", "approve_finance", "manage_budget", "manage_finance",
+          "manage_payroll", "view_reports", "send_messages"
+        ].hasAny([permission])) ||
+        (request.auth.token.role == "BoardMember" && [
+          "view_reports", "reports:view", "reports:export", "budget:view",
+          "access_board_reports", "send_messages"
+        ].hasAny([permission])) ||
+        (request.auth.token.role == "SecretaryGeneral" && [
+          "view_reports", "reports:view", "reports:export", "budget:view",
+          "access_board_reports", "send_messages"
+        ].hasAny([permission])) ||
+        (request.auth.token.role == "DataEntry" && [
+          "view_beneficiaries", "edit_beneficiaries", "create_aid_requests",
+          "delete_beneficiaries", "delete_aid_requests"
+        ].hasAny([permission])) ||
+        (request.auth.token.role == "FieldResearcher" && [
+          "view_beneficiaries", "edit_beneficiaries", "create_aid_requests"
+        ].hasAny([permission]));
+    }
+
+    function hasPermission(permission) {
+      return isSuperAdmin() ||
+        roleHasPermission(permission) ||
+        (
+          request.auth.token.permissions is list &&
+          request.auth.token.permissions.hasAny([permission])
+        );
+    }
+
+    function validAttachment() {
+      return request.resource != null &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches("image/.*|application/pdf|application/msword|application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    }
+
+    match /organizations/{orgId}/beneficiaries/{beneficiaryId}/{allPaths=**} {
+      allow read: if isOrgMember(orgId) && hasPermission("view_beneficiaries");
+      allow write: if isOrgMember(orgId) &&
+        validAttachment() &&
+        hasPermission("edit_beneficiaries");
+    }
+
+    match /organizations/{orgId}/requests/{requestId}/{allPaths=**} {
+      allow read: if isOrgMember(orgId) && hasPermission("view_beneficiaries");
+      allow write: if isOrgMember(orgId) &&
+        validAttachment() &&
+        hasPermission("create_aid_requests");
+    }
+
+    match /organizations/{orgId}/documents/{allPaths=**} {
+      allow read: if isOrgMember(orgId) && hasPermission("view_beneficiaries");
+      allow write: if isOrgMember(orgId) &&
+        validAttachment() &&
+        hasPermission("manage_documents");
+    }
+
+    function validProfileImage() {
+      return request.resource != null &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches("image/jpeg|image/png|image/webp");
+    }
+
+    match /organizations/{orgId}/boardMembers/{memberId}/{allPaths=**} {
+      allow read: if isOrgMember(orgId) && (
+        hasPermission("manage_users") || hasPermission("access_board_reports")
+      );
+      allow write: if isOrgMember(orgId) &&
+        validProfileImage() &&
+        hasPermission("manage_users");
+    }
+
+    match /organizations/{orgId}/staffMembers/{staffId}/{allPaths=**} {
+      allow read: if isOrgMember(orgId) && (
+        hasPermission("manage_users") || hasPermission("manage_budget") || hasPermission("manage_payroll")
+      );
+      allow write: if isOrgMember(orgId) &&
+        validProfileImage() &&
+        hasPermission("manage_users");
+    }
+
+    match /users/{userId}/signature/{allPaths=**} {
+      allow read: if isApproved();
+      allow write: if isApproved() &&
+        request.auth.uid == userId &&
+        validProfileImage();
+    }
+
+    function validMeetingMinutesPdf() {
+      return request.resource != null &&
+        request.resource.size <= 20 * 1024 * 1024 &&
+        request.resource.contentType == "application/pdf";
+    }
+
+    match /organizations/{orgId}/meeting-minutes/{allPaths=**} {
+      allow read: if isOrgMember(orgId) && (
+        hasPermission("manage_meetings") || hasPermission("access_board_reports")
+      );
+      allow write: if isOrgMember(orgId) &&
+        validMeetingMinutesPdf() &&
+        hasPermission("manage_meetings");
+    }
+
+    match /organizations/{orgId}/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /beneficiaries/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /requests/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

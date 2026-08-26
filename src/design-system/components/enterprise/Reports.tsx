@@ -1,0 +1,19 @@
+import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
+import { BidiIsolate } from '../../foundations';
+import { Button } from '../Button';
+import { classes } from '../shared';
+import { Section, Statistic } from './DataDisplay';
+import { FilterBar } from './DataEntry';
+import { Toolbar } from './Navigation';
+
+export interface ReportHeaderProps extends HTMLAttributes<HTMLElement>{readonly title:string;readonly description?:string;readonly scope?:ReactNode;readonly generatedAt?:string;readonly freshness?:ReactNode;}
+export const ReportHeader=forwardRef<HTMLElement,ReportHeaderProps>(function ReportHeader({title,description,scope,generatedAt,freshness,className,...props},ref){return <header {...props} ref={ref} className={classes('jdl-report-header',className)}><h1>{title}</h1>{description?<p>{description}</p>:null}<dl>{scope?<><dt>النطاق</dt><dd>{scope}</dd></>:null}{generatedAt?<><dt>وقت الإنشاء</dt><dd><BidiIsolate kind="number">{generatedAt}</BidiIsolate></dd></>:null}{freshness?<><dt>حداثة البيانات</dt><dd>{freshness}</dd></>:null}</dl></header>});
+export const ReportFilters=FilterBar;
+export interface ExportToolbarProps extends HTMLAttributes<HTMLDivElement>{readonly onExport?:(format:'csv'|'xlsx'|'pdf')=>void;readonly onPrint?:()=>void;readonly disabled?:boolean;readonly loading?:boolean;readonly formats?:readonly ('csv'|'xlsx'|'pdf')[];}
+export const ExportToolbar=forwardRef<HTMLDivElement,ExportToolbarProps>(function ExportToolbar({onExport,onPrint,disabled,loading,formats=['csv','xlsx','pdf'],className,...props},ref){return <Toolbar {...props} ref={ref} label="تصدير التقرير" className={classes('jdl-export-toolbar',className)}>{formats.map(format=><Button key={format} variant="secondary" disabled={disabled} loading={loading} onClick={()=>onExport?.(format)}>{format.toUpperCase()}</Button>)}{onPrint?<Button variant="secondary" disabled={disabled} onClick={onPrint}>طباعة</Button>:null}</Toolbar>});
+export interface PrintLayoutContainerProps extends HTMLAttributes<HTMLElement>{readonly organization?:ReactNode;readonly classification?:ReactNode;readonly footer?:ReactNode;}
+export const PrintLayoutContainer=forwardRef<HTMLElement,PrintLayoutContainerProps>(function PrintLayoutContainer({organization,classification,footer,children,className,...props},ref){return <article {...props} ref={ref} className={classes('jdl-print-layout',className)}><header>{organization}{classification?<span>{classification}</span>:null}</header><main>{children}</main>{footer?<footer>{footer}</footer>:null}</article>});
+export interface SummaryBlockItem{readonly id:string;readonly label:ReactNode;readonly value:ReactNode;readonly description?:ReactNode;}
+export const SummaryBlocks=forwardRef<HTMLDivElement,HTMLAttributes<HTMLDivElement> & {items:readonly SummaryBlockItem[]}>(function SummaryBlocks({items,className,...props},ref){return <div {...props} ref={ref} className={classes('jdl-summary-blocks',className)}>{items.map(item=><Statistic key={item.id} label={item.label} value={item.value} description={item.description}/>)}</div>});
+export interface FinancialTotal{readonly id:string;readonly label:ReactNode;readonly amount:number;readonly currency:string;readonly kind?:'incoming'|'outgoing'|'committed'|'available';}
+export const FinancialTotals=forwardRef<HTMLDListElement,React.HTMLAttributes<HTMLDListElement> & {items:readonly FinancialTotal[];locale?:string}>(function FinancialTotals({items,locale='ar-EG',className,...props},ref){return <dl {...props} ref={ref} className={classes('jdl-financial-totals',className)}>{items.map(item=><div key={item.id} data-kind={item.kind??'available'}><dt>{item.label}</dt><dd><BidiIsolate kind="number">{new Intl.NumberFormat(locale,{style:'currency',currency:item.currency}).format(item.amount)}</BidiIsolate></dd></div>)}</dl>});

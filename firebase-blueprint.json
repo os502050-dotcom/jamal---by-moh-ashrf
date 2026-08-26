@@ -1,0 +1,667 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System user with granular role-based and permission-based access controls",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "roleId": { "type": "string" },
+        "permissions": { "type": "array", "items": { "type": "string" } },
+        "department": { "type": "string" },
+        "approvalLevel": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastLogin": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["uid", "fullName", "email", "roleId", "permissions", "isActive", "createdAt"]
+    },
+    "Role": {
+      "title": "Role",
+      "description": "Role definition that groups multiple permissions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "permissions": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["id", "name", "permissions", "createdAt"]
+    },
+    "Permission": {
+      "title": "Permission",
+      "description": "Granular permissions in the system",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" }
+      },
+      "required": ["id", "name", "description", "category"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Detailed enterprise-grade audit trail record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userFullName": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "changedData": { "type": "object" },
+        "ip": { "type": "string" },
+        "userAgent": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "action", "details", "timestamp"]
+    },
+    "Beneficiary": {
+      "title": "Beneficiary",
+      "description": "Person receiving aid",
+      "type": "object",
+      "properties": {
+        "beneficiaryCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "nationalId": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "familyMembers": { "type": "integer" },
+        "monthlyIncome": { "type": "number" },
+        "maritalStatus": { "type": "string" },
+        "healthStatus": { "type": "string" },
+        "notes": { "type": "string" },
+        "idCardImage": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "nationalId", "beneficiaryCode"]
+    },
+    "AidRequest": {
+      "title": "Aid Request",
+      "description": "Request for financial or material aid",
+      "type": "object",
+      "properties": {
+        "beneficiaryId": { "type": "string" },
+        "aidCategory": { "type": "string" },
+        "aidType": { "type": "string" },
+        "description": { "type": "string" },
+        "documents": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["Pending", "Inspection", "Finance", "Approved", "Rejected", "Paid"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["beneficiaryId", "aidCategory", "status"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "Log of system actions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "recipientRole": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "data": { "type": "object" },
+        "readBy": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "readBy", "createdAt"]
+    },
+    "InternalMessage": {
+      "title": "Internal Message",
+      "description": "Private message between users",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "recipientName": { "type": "string" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "read": { "type": "boolean" },
+        "deletedBySender": { "type": "boolean" },
+        "deletedByRecipient": { "type": "boolean" }
+      },
+      "required": ["senderId", "recipientId", "subject", "body", "timestamp"]
+    },
+    "BudgetEntry": {
+      "title": "Budget Entry",
+      "description": "Financial record for a specific year",
+      "type": "object",
+      "properties": {
+        "year": { "type": "number" },
+        "category": { "type": "string", "enum": ["Collection", "Expense"] },
+        "type": { "type": "string" },
+        "programAxis": { "type": "string" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "uploadedBy": { "type": "string" },
+        "uploadedByName": { "type": "string" }
+      },
+      "required": ["year", "category", "amount", "date", "uploadedBy"]
+    },
+    "DocAsset": {
+      "title": "Document Asset",
+      "description": "Uploaded file metadata and content",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "content": { "type": "string" },
+        "fileType": { "type": "string" },
+        "uploadedBy": { "type": "string" },
+        "uploadedByName": { "type": "string" },
+        "uploadedAt": { "type": "string" },
+        "size": { "type": "number" }
+      },
+      "required": ["name", "category", "content", "uploadedBy", "uploadedAt"]
+    },
+    "SystemConfig": {
+      "title": "System Configuration",
+      "description": "Global settings for the system",
+      "type": "object",
+      "properties": {
+        "isLocked": { "type": "boolean" },
+        "lockedMessage": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "StaffMember": {
+      "title": "Staff Member",
+      "description": "Information about association employees",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "position": { "type": "string" },
+        "nationalId": { "type": "string" },
+        "phone": { "type": "string" },
+        "salary": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "position", "nationalId", "salary", "isActive"]
+    },
+    "StaffPayment": {
+      "title": "Staff Payment",
+      "description": "Individual payment record for a staff member",
+      "type": "object",
+      "properties": {
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "amount": { "type": "number" },
+        "month": { "type": "number" },
+        "year": { "type": "number" },
+        "paymentDate": { "type": "string", "format": "date" },
+        "type": { "type": "string", "enum": ["Salary", "Bonus", "Reward", "Other"] },
+        "notes": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffId", "amount", "month", "year", "paymentDate", "type", "createdBy"]
+    },
+    "SeasonalBeneficiary": {
+      "title": "Seasonal Beneficiary",
+      "description": "Beneficiary for a seasonal project (Adha, Ramadan, Winter)",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "nationalId": { "type": "string" },
+        "phone": { "type": "string" },
+        "region": { "type": "string" },
+        "shares": { "type": "number" },
+        "status": { "type": "string", "enum": ["Pending", "Received", "Cancelled"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string" }
+      },
+      "required": ["fullName", "region", "shares", "status", "createdBy"]
+    },
+    "SeasonalBudgetEntry": {
+      "title": "Seasonal Budget Entry",
+      "description": "Budget record for a seasonal project (Adha, Ramadan, Winter)",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["Collection", "Expense", "Payment"] },
+        "type": { "type": "string" },
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "uploadedBy": { "type": "string" },
+        "uploadedByName": { "type": "string" },
+        "year": { "type": "number" }
+      },
+      "required": ["category", "amount", "date", "uploadedBy", "year"]
+    },
+    "WorkflowHistoryEntry": {
+      "title": "Workflow History Entry",
+      "description": "Log representing a single state-transition with audit and metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recordId": { "type": "string" },
+        "fromState": { "type": "string" },
+        "toState": { "type": "string" },
+        "actionId": { "type": "string" },
+        "actionName": { "type": "string" },
+        "executorId": { "type": "string" },
+        "executorName": { "type": "string" },
+        "executorRole": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "signature": { "type": "object" },
+        "rollbackEvent": { "type": "boolean" },
+        "metadata": { "type": "object" }
+      },
+      "required": ["id", "recordId", "fromState", "toState", "actionId", "executorId", "timestamp"]
+    },
+    "JournalTransaction": {
+      "title": "Journal Transaction",
+      "description": "Double-entry accounting record that must be balanced",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "referenceCollection": { "type": "string" },
+        "transactionType": { "type": "string" },
+        "descriptionAr": { "type": "string" },
+        "currency": { "type": "string" },
+        "entries": { "type": "array", "items": { "type": "object" } },
+        "debitTotal": { "type": "number" },
+        "creditTotal": { "type": "number" },
+        "workflowState": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceId", "referenceCollection", "transactionType", "descriptionAr", "entries", "debitTotal", "creditTotal", "workflowState", "createdBy", "timestamp"]
+    },
+    "CostCenter": {
+      "title": "Cost Center",
+      "description": "Financial cost center representing specific charitable campaigns or general administrative budgets",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nameAr": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "descriptionAr": { "type": "string" },
+        "totalBudgetLimit": { "type": "number" },
+        "allocatedAmount": { "type": "number" },
+        "consumedAmount": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "allocatedAmount", "consumedAmount", "isActive"]
+    },
+    "PayrollRecord": {
+      "title": "Payroll Record",
+      "description": "Employee payroll and payment disburser record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffNameAr": { "type": "string" },
+        "baseSalary": { "type": "number" },
+        "allowances": { "type": "number" },
+        "deductions": { "type": "number" },
+        "netPay": { "type": "number" },
+        "month": { "type": "number" },
+        "year": { "type": "number" },
+        "status": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "processedBy": { "type": "string" }
+      },
+      "required": ["id", "staffId", "staffNameAr", "baseSalary", "netPay", "month", "year", "status", "paymentMethod", "processedBy"]
+    },
+    "DonationRecord": {
+      "title": "Donation Record",
+      "description": "Inflow charitable contributions registry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "donorName": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "paymentChannel": { "type": "string" },
+        "status": { "type": "string" },
+        "receivedAt": { "type": "string", "format": "date-time" },
+        "receivedBy": { "type": "string" }
+      },
+      "required": ["id", "donorName", "amount", "currency", "paymentChannel", "status", "receivedAt", "receivedBy"]
+    },
+    "FinancialAuditLog": {
+      "title": "Financial Audit Log",
+      "description": "Audit trails specifically tracking manual overrides or critical transaction updates",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "ip": { "type": "string" },
+        "userAgent": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "details", "actorId", "ip", "timestamp"]
+    },
+    "AppEvent": {
+      "title": "Application System Event",
+      "description": "Unified audit transaction log representation of core enterprise events",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "priority": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "referenceCollection": { "type": "string" },
+        "payload": { "type": "object" }
+      },
+      "required": ["id", "type", "priority", "timestamp", "actorId", "actorName", "actorRole", "referenceId", "referenceCollection", "payload"]
+    },
+    "QueueMessage": {
+      "title": "Queue Message Handler",
+      "description": "Throttled and retried push communication channel task item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "notificationId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "channel": { "type": "string" },
+        "recipientAddress": { "type": "string" },
+        "payloadBody": { "type": "string" },
+        "status": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "maxRetries": { "type": "integer" },
+        "errorMessage": { "type": "string" },
+        "lastAttemptedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "notificationId", "recipientId", "channel", "recipientAddress", "payloadBody", "status", "retryCount", "maxRetries", "createdAt"]
+    },
+    "WorkflowTask": {
+      "title": "Workflow Performance Task",
+      "description": "Auditable and reviewable workload assignment item for staff members",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "requestId": { "type": "string" },
+        "requestCollection": { "type": "string" },
+        "titleAr": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "assignedTo": { "type": "string" },
+        "assignedToNameAr": { "type": "string" },
+        "roleId": { "type": "string" },
+        "status": { "type": "string" },
+        "priority": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "escalationCount": { "type": "integer" },
+        "history": { "type": "array", "items": { "type": "object" } }
+      },
+      "required": ["id", "requestId", "requestCollection", "titleAr", "assignedTo", "status", "priority", "dueDate", "createdAt", "escalationCount", "history"]
+    },
+    "AIEvaluation": {
+      "title": "AI System Evaluation",
+      "description": "Output analytics and explanations generated by AI modules (scoring and forecasts)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "beneficiaryId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "score": { "type": "number" },
+        "priorityLevel": { "type": "string" },
+        "calculatedAt": { "type": "string", "format": "date-time" },
+        "isInspected": { "type": "boolean" },
+        "governanceCategory": { "type": "string" },
+        "indicators": { "type": "object" },
+        "explainability": { "type": "object" }
+      },
+      "required": ["id", "calculatedAt", "explainability"]
+    },
+    "FraudEvaluation": {
+      "title": "Fraud Risk Alert",
+      "description": "Threat model logs catching duplicate payouts or forged parameters",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "entityId": { "type": "string" },
+        "entityType": { "type": "string" },
+        "riskScore": { "type": "number" },
+        "alertLevel": { "type": "string" },
+        "triggers": { "type": "array", "items": { "type": "string" } },
+        "explainability": { "type": "object" },
+        "calculatedAt": { "type": "string", "format": "date-time" },
+        "isAddressed": { "type": "boolean" }
+      },
+      "required": ["id", "entityId", "riskScore", "alertLevel", "triggers", "explainability", "calculatedAt", "isAddressed"]
+    },
+    "RiskEvaluation": {
+      "title": "Operational Risk Assessment",
+      "description": "Calculations flagging compliance overrides, bypass attempts, or segregating duties bugs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "riskScore": { "type": "number" },
+        "confidenceScore": { "type": "number" },
+        "alertLevel": { "type": "string" },
+        "factorsAr": { "type": "array", "items": { "type": "string" } },
+        "explainability": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "requiresEscalation": { "type": "boolean" }
+      },
+      "required": ["id", "entityType", "entityId", "riskScore", "alertLevel", "explainability", "timestamp"]
+    },
+    "AIRecommendation": {
+      "title": "AI Actionable Recommendation",
+      "description": "Intelligent resource reallocations and bottleneck resolutions proposed to managers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "titleAr": { "type": "string" },
+        "titleEn": { "type": "string" },
+        "descriptionAr": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "actionLink": { "type": "string" },
+        "confidence": { "type": "number" },
+        "impactLevel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "category", "titleAr", "descriptionAr", "confidence", "createdAt", "isActive"]
+    },
+    "AnomalyEvaluation": {
+      "title": "System Anomaly Incident",
+      "description": "Statistical outliers found across ledger outlays, signoff timing, or region surges",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "anomalyScore": { "type": "number" },
+        "alertLevel": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "detailsAr": { "type": "string" },
+        "explainability": { "type": "object" },
+        "detectedAt": { "type": "string", "format": "date-time" },
+        "isEscalated": { "type": "boolean" }
+      },
+      "required": ["id", "type", "anomalyScore", "alertLevel", "referenceId", "detailsAr", "explainability", "detectedAt"]
+    }
+  },
+  "firestore": {
+    "systemConfig": {
+      "schema": "SystemConfig",
+      "description": "Main global configuration"
+    },
+    "workflow_history": {
+      "schema": "WorkflowHistoryEntry",
+      "description": "Enterprise workflow trace history collection"
+    },
+    "users": {
+      "schema": "User",
+      "description": "Collection of system users with granular RBAC permissions"
+    },
+    "roles": {
+      "schema": "Role",
+      "description": "Collection of RBAC roles grouping multiple permissions"
+    },
+    "permissions": {
+      "schema": "Permission",
+      "description": "Collection of granular permissions defined in the system"
+    },
+    "audit_logs": {
+      "schema": "AuditLog",
+      "description": "Enterprise-grade system audit log trail"
+    },
+    "beneficiaries": {
+      "schema": "Beneficiary",
+      "description": "Collection of aid beneficiaries"
+    },
+    "aidRequests": {
+      "schema": "AidRequest",
+      "description": "Collection of aid requests"
+    },
+    "activityLogs": {
+      "schema": "ActivityLog",
+      "description": "System activity logs"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "Collection of in-app notifications"
+    },
+    "internalMessages": {
+      "schema": "InternalMessage",
+      "description": "Private messages between users"
+    },
+    "budgets": {
+      "schema": "BudgetEntry",
+      "description": "Financial records partitioned by year"
+    },
+    "documents": {
+      "schema": "DocAsset",
+      "description": "System documents and minutes"
+    },
+    "staffMembers": {
+      "schema": "StaffMember",
+      "description": "Collection of association employees"
+    },
+    "staffPayments": {
+      "schema": "StaffPayment",
+      "description": "Collection of employee payments"
+    },
+    "adhaBeneficiaries": {
+      "schema": "SeasonalBeneficiary",
+      "description": "Beneficiaries registered under Eid Al-Adha season"
+    },
+    "adhaBudget": {
+      "schema": "SeasonalBudgetEntry",
+      "description": "Budget entries for Eid Al-Adha season"
+    },
+    "ramadanBeneficiaries": {
+      "schema": "SeasonalBeneficiary",
+      "description": "Beneficiaries registered under Ramadan season"
+    },
+    "ramadanBudget": {
+      "schema": "SeasonalBudgetEntry",
+      "description": "Budget entries for Ramadan season"
+    },
+    "winterBeneficiaries": {
+      "schema": "SeasonalBeneficiary",
+      "description": "Beneficiaries registered under Winter season"
+    },
+    "winterBudget": {
+      "schema": "SeasonalBudgetEntry",
+      "description": "Budget entries for Winter season"
+    },
+    "educationBeneficiaries": {
+      "schema": "SeasonalBeneficiary",
+      "description": "Beneficiaries registered under Education Takaful project"
+    },
+    "educationBudget": {
+      "schema": "SeasonalBudgetEntry",
+      "description": "Budget entries for Education Takaful project"
+    },
+    "journal_transactions": {
+      "schema": "JournalTransaction",
+      "description": "Double-entry general ledger transactions collection"
+    },
+    "cost_centers": {
+      "schema": "CostCenter",
+      "description": "Enterprise-grade cost center tracking and allocated budgets"
+    },
+    "payroll_records": {
+      "schema": "PayrollRecord",
+      "description": "System-wide payroll registry for employee salaries"
+    },
+    "donation_records": {
+      "schema": "DonationRecord",
+      "description": "General donations registry to track incoming sponsorships"
+    },
+    "financial_audit_logs": {
+      "schema": "FinancialAuditLog",
+      "description": "Audit trails representing financial overrides or voids"
+    },
+    "system_events": {
+      "schema": "AppEvent",
+      "description": "Immutable general audit ledger of system-wide operations"
+    },
+    "notifications_queue": {
+      "schema": "QueueMessage",
+      "description": "Outgoing message buffer tracking channel dispatch and retries"
+    },
+    "workflow_tasks": {
+      "schema": "WorkflowTask",
+      "description": "Staff assignment entries for inspection and approval duties"
+    },
+    "ai_analysis": {
+      "schema": "AIEvaluation",
+      "description": "Evaluation evaluations mapping prioritize scores and forecasting metrics"
+    },
+    "fraud_alerts": {
+      "schema": "FraudEvaluation",
+      "description": "Incident alerts flagging identity collision, phone or hardware overlaps"
+    },
+    "risk_scores": {
+      "schema": "RiskEvaluation",
+      "description": "Risk scores evaluating active approvals, transaction balancing, or bypass triggers"
+    },
+    "recommendations": {
+      "schema": "AIRecommendation",
+      "description": "Active task optimizations, seasonal projects, or cost reallocations advised"
+    },
+    "anomaly_reports": {
+      "schema": "AnomalyEvaluation",
+      "description": "Statistical outliers flagged on financial outlays, timing anomalies, or geolocated surges"
+    }
+  }
+}

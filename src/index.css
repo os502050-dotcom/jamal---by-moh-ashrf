@@ -1,0 +1,283 @@
+@import "tailwindcss";
+@import "./PrintStyles.css";
+
+@theme {
+  --font-sans: "Noto Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Amiri", serif;
+  --color-brand-primary: #0F6A35;
+  --color-brand-secondary: #2E8B57;
+  --color-brand-gold: #C9A227;
+  --color-brand-light: #F8F8F8;
+  --color-brand-dark: #1A1A1A;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  body {
+    background-color: #F8F8F8;
+    color: #1A1A1A;
+    @apply antialiased transition-colors duration-200;
+  }
+  
+  h1, h2, h3, .font-serif {
+    font-family: "Amiri", serif;
+  }
+}
+
+.font-sans {
+  font-family: "Noto Sans Arabic", sans-serif;
+}
+
+@layer components {
+  /* Authenticated app shell: header stays visible; only content pane scrolls */
+  .app-shell {
+    @apply flex h-screen min-h-0 w-full overflow-hidden;
+  }
+
+  .app-shell-main {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  }
+
+  .app-shell-header {
+    @apply sticky top-0 z-40 shrink-0;
+  }
+
+  .app-shell-content {
+    @apply min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain;
+  }
+
+  @media screen {
+    .fixed.inset-0[class*="items-center"] {
+      overscroll-behavior: contain;
+    }
+
+    .fixed.inset-0[class*="items-center"] > div:not(.fixed) {
+      max-height: min(94vh, 980px);
+    }
+
+    .fixed.inset-0[class*="items-center"] > div:not(.fixed).overflow-hidden {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .fixed.inset-0[class*="items-center"] form,
+    .fixed.inset-0[class*="items-center"] [role="dialog"] {
+      min-height: 0;
+    }
+
+    .fixed.inset-0[class*="items-center"] form > div:last-child:has(button[type="submit"]),
+    .fixed.inset-0[class*="items-center"] form > button[type="submit"]:last-child,
+    .fixed.inset-0[class*="items-center"] div[class*="border-t"]:has(button) {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      background: inherit;
+    }
+
+    .fixed.inset-0[class*="items-center"] button,
+    main button,
+    nav button,
+    aside button {
+      min-height: 2.5rem;
+      touch-action: manipulation;
+    }
+
+    main table,
+    [role="dialog"] table {
+      min-width: max-content;
+    }
+
+    .overflow-x-auto {
+      -webkit-overflow-scrolling: touch;
+    }
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   STATELY (الوقور) DARK THEME GLOBAL OVERRIDES (Active only when .dark class is on html)
+   ========================================================================== */
+
+/* Dark mode premium upgrades to colors and borders */
+.dark body, .dark html {
+  background-color: #040811 !important; /* Slightly deeper solemn premium dark */
+  color: #cbd5e1 !important;
+}
+
+/* Redefine card elements to premium slate dark */
+.dark .bg-white {
+  background-color: #0c1222 !important;
+}
+.dark .bg-slate-50, .dark .bg-\[\#f1f5f9\], .dark .bg-\[\#faf9f6\], .dark .bg-\[\#fbfbfa\], .dark .bg-slate-50\/40, .dark .bg-slate-50\/30 {
+  background-color: #050811 !important;
+}
+
+/* Middle layers (inputs, inner boxes, progress bars, hovers) */
+.dark .bg-slate-100, .dark .bg-slate-200, .dark .bg-slate-100\/50, .dark .bg-slate-100\/90, .dark .bg-emerald-50, .dark .bg-gray-100, .dark .bg-gray-50 {
+  background-color: #121b2d !important;
+}
+
+/* Borders in the dark mode */
+.dark .border-slate-50, .dark .border-slate-150, .dark .border-slate-100, .dark .border-slate-250, .dark .border-slate-200, .dark .border-slate-300, .dark .border-gray-100, .dark .border-gray-200, .dark .border-\[\#eeeae0\] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Inputs and Forms styling in dark mode */
+.dark input, .dark select, .dark textarea {
+  background-color: #162235 !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.dark input::placeholder, .dark textarea::placeholder {
+  color: #4b5563 !important;
+}
+.dark input:focus, .dark select:focus, .dark textarea:focus {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Typography styles in dark mode */
+.dark .text-slate-955, .dark .text-slate-950, .dark .text-slate-900, .dark .text-slate-800, .dark .text-slate-700, .dark .text-slate-650, .dark .text-gray-900 {
+  color: #f9fafb !important;
+}
+.dark .text-slate-600, .dark .text-slate-500, .dark .text-gray-650, .dark .text-gray-600, .dark .text-gray-500 {
+  color: #a1a1aa !important;
+}
+.dark .text-slate-400, .dark .text-slate-450 {
+  color: #94a3b8 !important;
+}
+.dark .text-slate-350 {
+  color: #71717a !important;
+}
+
+/* Table rows alternating and headers in dark mode */
+.dark th, .dark thead {
+  background-color: #0b111e !important;
+  color: #34d399 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.dark td {
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+.dark tr:hover {
+  background-color: rgba(255, 255, 255, 0.02) !important;
+}
+
+/* Sub-panels in Dialogs / Modals in dark mode */
+.dark .modal-content, .dark [role="dialog"], .dark .bg-slate-50\/50 {
+  background-color: #070c16 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Search results & dropdowns in dark mode */
+.dark .dropdown-menu, .dark .shadow-xl {
+  background-color: #070c16 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Customize indicators & alerts in dark mode */
+.dark .bg-emerald-500\/10, .dark .bg-emerald-50, .dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  color: #34d399 !important;
+}
+.dark .bg-amber-500\/10, .dark .bg-amber-50, .dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+  color: #fbbf24 !important;
+}
+.dark .bg-blue-500\/10, .dark .bg-blue-50, .dark .bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.15) !important;
+  color: #60a5fa !important;
+}
+.dark .bg-red-500\/10, .dark .bg-red-50, .dark .bg-red-100 {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+  color: #f87171 !important;
+}
+/* These families were in use across the app but had no dark counterpart, so
+   they kept their light background in the dark theme and the dark value text
+   on top of them became unreadable — the "غير مكتملة" chip on the season
+   screens was one of them. */
+.dark .bg-rose-500\/10, .dark .bg-rose-50, .dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.15) !important;
+  color: #fb7185 !important;
+}
+.dark .bg-purple-500\/10, .dark .bg-purple-50, .dark .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.15) !important;
+  color: #c084fc !important;
+}
+.dark .bg-indigo-500\/10, .dark .bg-indigo-50, .dark .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.15) !important;
+  color: #818cf8 !important;
+}
+.dark .bg-sky-500\/10, .dark .bg-sky-50, .dark .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.15) !important;
+  color: #38bdf8 !important;
+}
+.dark .bg-yellow-500\/10, .dark .bg-yellow-50, .dark .bg-yellow-100 {
+  background-color: rgba(234, 179, 8, 0.15) !important;
+  color: #facc15 !important;
+}
+.dark .bg-teal-500\/10, .dark .bg-teal-50, .dark .bg-teal-100 {
+  background-color: rgba(20, 184, 166, 0.15) !important;
+  color: #2dd4bf !important;
+}
+.dark .bg-orange-500\/10, .dark .bg-orange-50, .dark .bg-orange-100 {
+  background-color: rgba(249, 115, 22, 0.15) !important;
+  color: #fb923c !important;
+}
+
+/* Hovers inside components in dark mode */
+.dark .hover\:bg-slate-50:hover, .dark .hover\:bg-emerald-50:hover, .dark .group-hover\:bg-emerald-50 {
+  background-color: #151f32 !important;
+}
+
+/* Standard tabs styling in dark mode */
+.dark .border-b-2 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* AI Chat Markdown Styles */
+.markdown-body {
+  line-height: 1.6;
+}
+
+.markdown-body p {
+  margin-bottom: 0.5rem;
+}
+
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body ul, .markdown-body ol {
+  padding-right: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-body li {
+  margin-bottom: 0.25rem;
+}
+
+.markdown-body strong {
+  font-weight: 700;
+}
+
+.markdown-body code {
+  background-color: rgba(0,0,0,0.05);
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.25rem;
+  font-family: monospace;
+}

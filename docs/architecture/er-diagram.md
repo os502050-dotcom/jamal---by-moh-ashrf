@@ -1,0 +1,36 @@
+# Target ER Diagram
+
+```mermaid
+erDiagram
+ ORGANIZATIONS ||--o{ USERS : contains
+ ORGANIZATIONS ||--o{ BENEFICIARIES : scopes
+ ORGANIZATIONS ||--o{ AID_REQUESTS : receives
+ BENEFICIARIES ||--o{ AID_REQUESTS : requests
+ ORGANIZATIONS ||--o{ BUDGETS : owns
+ BUDGETS ||--o{ FINANCIAL_TRANSACTIONS : funds
+ ORGANIZATIONS ||--o{ SEASONAL_PROJECTS : runs
+ ORGANIZATIONS ||--o{ DOCUMENTS : stores
+ ORGANIZATIONS ||--o{ NOTIFICATIONS : emits
+ ORGANIZATIONS ||--o{ MEETINGS : schedules
+ MEETINGS ||--o{ BOARD_DECISIONS : records
+ ORGANIZATIONS ||--o{ AUDIT_LOGS : records
+ ORGANIZATIONS ||--o{ GOVERNANCE_AUDIT_LOGS : records
+ ORGANIZATIONS ||--o{ FINANCIAL_AUDIT_LOGS : records
+ ORGANIZATIONS ||--o{ AUTHORIZATION_CHANGE_REQUESTS : approves
+ ORGANIZATIONS ||--o{ COST_CENTERS : owns
+ ORGANIZATIONS ||--o{ ELIGIBILITY_CRITERIA : defines
+ ORGANIZATIONS ||--o{ COUNTERS : sequences
+ ORGANIZATIONS ||--o{ FINANCIAL_IDEMPOTENCY : deduplicates
+ ORGANIZATIONS ||--o{ WORKFLOW_IDEMPOTENCY : deduplicates
+ USERS ||--o{ REFRESH_TOKENS : owns
+ USERS ||--o{ USER_PERMISSION_OVERRIDES : receives
+ USERS }o--o{ ROLES : assigned
+ ROLES }o--o{ PERMISSIONS : grants
+ PERMISSIONS ||--o{ USER_PERMISSION_OVERRIDES : overrides
+ USERS ||--o{ AUTHORIZATION_CHANGE_REQUESTS : requests
+ AUTHORIZATION_CHANGE_REQUESTS ||--o{ GOVERNANCE_AUDIT_LOGS : produces
+ COST_CENTERS ||--o{ FINANCIAL_TRANSACTIONS : categorizes
+ SEASONAL_PROJECTS ||--o{ ELIGIBILITY_CRITERIA : uses
+```
+
+All tenant relations include `organization_id`; cross-tenant joins are denied by service policy.

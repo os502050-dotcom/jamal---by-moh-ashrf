@@ -1,0 +1,6 @@
+{
+  "name": "مؤسسة جمال الخير للتنمية المستدامة والتكافل الاجتماعي",
+  "description": "نظام شامل لإدارة التنمية المستدامة والتكافل الاجتماعي - مؤسسة جمال الخير",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

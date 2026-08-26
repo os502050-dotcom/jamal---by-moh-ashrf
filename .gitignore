@@ -1,0 +1,34 @@
+node_modules/
+
+# Local environment files (keep the sanitized template tracked)
+.env
+.env.*
+!.env.example
+
+# Credentials and private keys
+.secrets/
+firebase-credentials.json
+service-account*.json
+*.pem
+*.key
+
+# Generated output
+logs/
+coverage/
+dist/
+build/
+firebase-credentials-old.json
+testsprite_tests/tmp/
+testsprite_tests/tmp/config.json
+
+# Firebase emulator logs
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.emulator-seed/
+
+# TestSprite generated test code — regenerated every run, and the generated
+# files embed short-lived emulator bearer tokens. The plan and the report are
+# tracked; the executable artefacts are not.
+testsprite_tests/TC*.py
+testsprite_tests/standard_prd.json

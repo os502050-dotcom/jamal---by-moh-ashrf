@@ -1,0 +1,709 @@
+/* ==========================================================================
+   JAMAL AL-KHAIR PRINT SYSTEM — OFFICIAL A4 GOVERNMENT REPORTS
+   ==========================================================================
+   Browser URL/date headers in the print margin cannot be removed via CSS alone;
+   disable "Headers and footers" in the browser print dialog for clean output.
+   ========================================================================== */
+
+/* Screen preview parity for A4 modal documents (popup uses printDocumentStyles.ts) */
+.print-a4-frame {
+  position: relative;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+  font-family: "Noto Sans Arabic", "Cairo", sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.5;
+}
+
+.print-a4-frame .print-header-official {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 2.5px solid #000;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.print-a4-frame .print-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.print-a4-frame .print-header-logo {
+  width: 40px;
+  height: 40px;
+  max-width: 40px;
+  max-height: 40px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.print-a4-frame .print-header-official h1 {
+  font-size: 10.5pt;
+  font-weight: 900;
+  margin: 0;
+  line-height: 1.4;
+  color: #000;
+}
+
+.print-a4-frame .print-header-dates {
+  flex-shrink: 0;
+  max-width: 38%;
+  text-align: left;
+  font-size: 8.5pt;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.print-a4-frame .print-header-dates p {
+  margin: 0;
+}
+
+.print-a4-frame .print-file-badge {
+  display: inline-block;
+  background: #f3f4f6;
+  border: 1px solid #000;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 8pt;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.print-a4-frame .print-title-block {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.print-a4-frame .print-title-block h2 {
+  font-size: 13pt;
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  margin: 0 0 6px;
+}
+
+.print-a4-frame .print-title-block p {
+  font-size: 9pt;
+  font-weight: 700;
+  color: #374151;
+  margin: 0;
+}
+
+.print-a4-frame .print-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-25deg);
+  font-size: 26pt;
+  font-weight: 900;
+  color: rgba(0, 0, 0, 0.04);
+  pointer-events: none;
+  z-index: 0;
+  text-align: center;
+  max-width: 85%;
+  line-height: 1.25;
+}
+
+.print-a4-frame .print-watermark-sub {
+  display: block;
+  font-size: 10pt;
+  letter-spacing: 0.08em;
+  margin-top: 6px;
+}
+
+.print-a4-frame .print-identity-row {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  margin-bottom: 16px;
+}
+
+.print-a4-frame .print-photo-box {
+  flex-shrink: 0;
+  width: 32mm;
+  min-height: 40mm;
+  border: 2px solid #000;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.print-a4-frame .print-photo-box img {
+  width: 100%;
+  height: 100%;
+  min-height: 40mm;
+  object-fit: cover;
+}
+
+.print-a4-frame .print-photo-initial {
+  font-size: 28pt;
+  font-weight: 900;
+  color: #374151;
+  line-height: 1;
+}
+
+.print-a4-frame .print-photo-caption {
+  font-size: 7pt;
+  font-weight: 800;
+  color: #374151;
+  margin-top: 4px;
+}
+
+.print-a4-frame .print-identity-table {
+  flex: 1;
+  min-width: 0;
+}
+
+.print-a4-frame .print-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 16px;
+}
+
+.print-a4-frame .print-table th,
+.print-a4-frame .print-table td {
+  border: 1px solid #374151;
+  padding: 8px 10px;
+  text-align: right;
+  font-size: 9.5pt;
+}
+
+.print-a4-frame .print-table th {
+  background: #f3f4f6;
+  font-weight: 800;
+}
+
+.print-a4-frame .print-identity-table .print-table th {
+  width: 28%;
+}
+
+.print-a4-frame .print-narrative-block {
+  border: 1px solid #374151;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  background: #fafafa;
+}
+
+.print-a4-frame .print-narrative-block h4 {
+  font-size: 9.5pt;
+  font-weight: 900;
+  text-decoration: underline;
+  margin: 0 0 8px;
+}
+
+.print-a4-frame .print-narrative-block p {
+  font-size: 9.5pt;
+  line-height: 1.7;
+  margin: 0;
+  text-align: justify;
+}
+
+.print-a4-frame .print-signature-block {
+  margin-top: 28px;
+}
+
+.print-a4-frame .print-signature-intro {
+  font-size: 9pt;
+  font-weight: 900;
+  margin: 0 0 16px;
+}
+
+.print-a4-frame .print-signature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  text-align: center;
+  font-size: 9pt;
+}
+
+.print-a4-frame .print-signature-grid span {
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.print-a4-frame .print-signature-grid p {
+  font-size: 8pt;
+  font-weight: 700;
+  color: #374151;
+  margin: 4px 0 0;
+}
+
+.print-a4-frame .print-signature-name {
+  font-size: 9pt;
+  font-weight: 900;
+  color: #111827;
+  margin: 6px 0 2px;
+  text-decoration: none;
+}
+
+.print-a4-frame .print-signature-col {
+  padding-top: 24px;
+}
+
+@media print {
+  /* A4 page box — side margins for binding; vertical space for content safety */
+  @page {
+    size: A4 portrait;
+    margin: 20mm 15mm 20mm 15mm;
+  }
+
+  /*
+   * Tighten vertical @page margin when browser chrome is disabled in print dialog.
+   * Content padding on .print-only-layout preserves the official 20mm top/bottom feel.
+   */
+  @page {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  /* Reset layout for strict ink-on-paper rendering */
+  html,
+  body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-family: "Noto Sans Arabic", "Cairo", "Inter", sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    width: 100% !important;
+    height: auto !important;
+    font-size: 10.5pt !important;
+    line-height: 1.5 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    direction: rtl !important;
+  }
+
+  /* Vertical safety when @page top/bottom margins are zeroed */
+  .print-only-layout {
+    padding-top: 20mm !important;
+    padding-bottom: 18mm !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  /* Suppress browser link URL annotations and link styling in print */
+  a,
+  a:visited {
+    color: #000000 !important;
+    text-decoration: none !important;
+  }
+
+  a[href]::after,
+  a[href]::before,
+  abbr[title]::after {
+    content: none !important;
+  }
+
+  /* Hide non-print UI */
+  .no-print,
+  nav,
+  header:not(.print-header-official):not(.print-header-first),
+  footer:not(.print-footer-fixed),
+  aside,
+  iframe,
+  button,
+  input,
+  select,
+  textarea,
+  .global-header-container,
+  .sidebar-container,
+  .fixed-action-btn,
+  [role="dialog"]:not(.print-only-layout),
+  .modal-overlay,
+  .toast-container,
+  #chat-widget-container,
+  .pagination-controls,
+  .table-toolbar,
+  .no-print-element {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+    position: absolute !important;
+    top: -9999px !important;
+  }
+
+  /* Full-width main layout */
+  main,
+  .main-content,
+  #root {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+  }
+
+  /* Print-only layout container */
+  .print-only-layout {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    position: static !important;
+    width: 100% !important;
+    pointer-events: auto !important;
+    direction: rtl !important;
+  }
+
+  /* Force readable ink colors — override pale UI tints */
+  .print-only-layout,
+  .print-only-layout * {
+    text-shadow: none !important;
+    box-shadow: none !important;
+  }
+
+  .print-only-layout .text-slate-900,
+  .print-only-layout h1,
+  .print-only-layout h2,
+  .print-only-layout h3,
+  .print-only-layout th {
+    color: #000000 !important;
+  }
+
+  .print-only-layout .text-slate-800,
+  .print-only-layout .text-slate-700,
+  .print-only-layout .text-slate-600,
+  .print-only-layout .text-slate-500,
+  .print-only-layout .text-slate-400,
+  .print-only-layout td,
+  .print-only-layout p {
+    color: #111827 !important;
+  }
+
+  .print-only-layout .text-emerald-700,
+  .print-only-layout .text-emerald-800 {
+    color: #000000 !important;
+    font-weight: 700 !important;
+  }
+
+  /* ── Official header: FIRST PAGE ONLY (not position:fixed) ── */
+  .print-header-official,
+  .print-header-first {
+    position: static !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    width: 100% !important;
+    height: auto !important;
+    padding-bottom: 6px !important;
+    margin-bottom: 10px !important;
+    border-bottom: 2.5px solid #000000 !important;
+    background: #ffffff !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-header-dates {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    text-align: left !important;
+    font-size: 8.5pt !important;
+    font-weight: 700 !important;
+    color: #111827 !important;
+  }
+
+  /* Legacy alias — no longer repeats on every page */
+  .print-header-fixed {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    height: auto !important;
+    border-bottom: 2.5px solid #000000 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Fixed footer — page numbers on every printed page */
+  .print-footer-fixed {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 12mm !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    border-top: 1px solid #374151 !important;
+    padding: 4px 0 0 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    font-size: 8pt !important;
+    font-weight: 700 !important;
+  }
+
+  /* Section titles */
+  h1,
+  h2,
+  h3,
+  h4,
+  .section-header,
+  .print-section-header,
+  .print-title-block {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    color: #000000 !important;
+  }
+
+  .print-title-block {
+    margin-bottom: 8px !important;
+    padding-bottom: 6px !important;
+    border-bottom: 1px dashed #374151 !important;
+  }
+
+  /* ── Table page-break shielding ── */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-top: 12px !important;
+    margin-bottom: 20px !important;
+    page-break-inside: auto !important;
+  }
+
+  .print-table thead tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 1px solid #374151 !important;
+    padding: 6px 10px !important;
+    text-align: right !important;
+    vertical-align: middle !important;
+    font-size: 9.5pt !important;
+    color: #000000 !important;
+    word-break: break-word !important;
+  }
+
+  .print-table th {
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Data cards / narrative blocks */
+  .print-card,
+  .print-narrative-block,
+  .print-signature-block,
+  .print-avoid-split {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-signature-block {
+    margin-top: 16px !important;
+  }
+
+  /* Tabular numerals for IDs and amounts in print */
+  .print-tabular-nums,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  .print-ltr {
+    direction: ltr !important;
+    unicode-bidi: embed !important;
+  }
+
+  /* Auto page counters */
+  .print-page-number::after {
+    content: "صفحة " counter(page);
+  }
+
+  .print-total-pages::after {
+    content: " من " counter(pages);
+  }
+
+  /* A4 document frame used by government layout */
+  .print-a4-frame {
+    width: 100% !important;
+    max-width: 210mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+  }
+
+  .print-watermark {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) rotate(-25deg) !important;
+    font-size: 42pt !important;
+    font-weight: 900 !important;
+    color: rgba(0, 0, 0, 0.04) !important;
+    white-space: nowrap !important;
+    pointer-events: none !important;
+    z-index: 0 !important;
+  }
+}
+
+/* Screen: hide print-only layouts */
+@media screen {
+  .print-only-layout {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   ADMIN AI REPORT — HTML Report Engine (ChatInterface)
+   ========================================================================== */
+
+@media screen {
+  .admin-report-viewport.print-ready {
+    max-width: 100%;
+  }
+
+  .admin-report-viewport.print-ready .admin-ai-report {
+    min-width: min(100%, 720px);
+  }
+}
+
+@media print {
+  /* When user clicks "Print Report" in admin assistant chat */
+  body.admin-ai-print-active * {
+    visibility: hidden !important;
+  }
+
+  body.admin-ai-print-active .print-ready-active,
+  body.admin-ai-print-active .print-ready-active * {
+    visibility: visible !important;
+  }
+
+  body.admin-ai-print-active .print-ready-active {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  body.admin-ai-print-active .admin-report-print-bar,
+  body.admin-ai-print-active .admin-report-print-btn,
+  body.admin-ai-print-active .admin-report-pdf-btn,
+  body.admin-ai-print-active .admin-assistant-panel,
+  body.admin-ai-print-active nav,
+  body.admin-ai-print-active aside,
+  body.admin-ai-print-active .global-header-container,
+  body.admin-ai-print-active .sidebar-container {
+    display: none !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report,
+  body.admin-ai-print-active .admin-ai-report.print-ready {
+    font-family: "Noto Sans Arabic", "Cairo", Tahoma, sans-serif !important;
+    font-size: 12pt !important;
+    line-height: 1.5 !important;
+    color: #1a1a1a !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report table.report-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 12pt !important;
+    page-break-inside: auto !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report table.report-table thead {
+    display: table-header-group !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report table.report-table thead th {
+    background: #2c3e50 !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report table.report-table tbody td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 8px !important;
+    font-size: 12pt !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report table.report-table tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report .financial-exception {
+    color: #b91c1c !important;
+    font-weight: 900 !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report .report-header-row {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report .report-title {
+    text-align: center !important;
+    page-break-after: avoid !important;
+  }
+
+  body.admin-ai-print-active .admin-ai-report .report-footer {
+    margin-top: 20px !important;
+    page-break-inside: avoid !important;
+  }
+}

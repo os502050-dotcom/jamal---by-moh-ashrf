@@ -1,0 +1,226 @@
+{
+  "info": {
+    "_postman_id": "jamal-alkhair-api-v1",
+    "name": "مؤسسة جمال الخير — API",
+    "description": "مجموعة Postman v2.1 لجميع نقاط النهاية في `server/routes/` (14 endpoint).\n\n**المصادقة:** `Authorization: Bearer {{firebaseIdToken}}` (Firebase ID Token).\n\n**المتغيرات:** `baseUrl`, `firebaseIdToken`, `organizationId`, `requestId`, `uid`, `payrollId`, `transactionId`, `idempotencyKey`.\n\n---\n\n## مصفوفة الصلاحيات (Sprint 1.2 — محدّثة)\n\n| Endpoint | الصلاحية المطلوبة | الأدوار المصرّح لها |\n|----------|-------------------|---------------------|\n| POST /api/admin/users | manage_users | Admin |\n| PATCH /api/admin/users/:uid/authorization | manage_users | Admin |\n| DELETE /api/admin/users/:uid | manage_users | Admin |\n| POST /api/admin/send-welcome-email | manage_users | Admin |\n| POST /api/admin/check-national-id | view_beneficiaries | DataEntry, FieldResearcher, FinancialDirector, ExecutiveDirector, AdministrativeDirector, Admin |\n| POST /api/admin/send-board-notice-email | send_messages | Admin, ExecutiveDirector, AdministrativeDirector, BoardMember |\n| POST /api/auth/password-reset | — (بدون token) | عام |\n| POST /api/requests/:id/transition | حسب سير العمل | حسب الدور والحالة |\n| GET /api/requests/:id/workflow | رقابة | FinancialDirector, ExecutiveDirector, BoardMember, SuperAdmin |\n| POST /api/finance/payroll/:id/approve | manage_payroll | **FinancialDirector**, Admin |\n| POST /api/finance/transactions | manage_finance | **FinancialDirector**, Admin |\n| POST /api/finance/transactions/:id/reconcile | manage_finance | **FinancialDirector**, Admin |\n| POST /api/ocr | view_beneficiaries | DataEntry, FieldResearcher, FinancialDirector, ExecutiveDirector, AdministrativeDirector, Admin |\n| POST /api/ai-analyze | view_beneficiaries | DataEntry, FieldResearcher, FinancialDirector, ExecutiveDirector, AdministrativeDirector, Admin |\n\n**لاختبار المدير المالي:** سجّل الدخول بحساب `FinancialDirector` وضع الـ token في `firebaseIdToken` — يجب أن تعمل مجلد **04 — المالية** بدون 403.\n\n**استجابة الخطأ الموحدة (Sprint 1.3):** `{ \"error\": \"...\", \"code\": \"FORBIDDEN\", \"messageAr\": \"...\" }`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "firebaseIdToken", "value": "", "type": "string", "description": "Firebase ID Token — استخدم حساب FinancialDirector لاختبار المالية" },
+    { "key": "organizationId", "value": "jamal-khair-main", "type": "string" },
+    { "key": "requestId", "value": "", "type": "string" },
+    { "key": "uid", "value": "", "type": "string" },
+    { "key": "payrollId", "value": "", "type": "string" },
+    { "key": "transactionId", "value": "", "type": "string" },
+    { "key": "idempotencyKey", "value": "idem-20260101-00000001", "type": "string" },
+    { "key": "testRole", "value": "FinancialDirector", "type": "string", "description": "الدور المتوقع للـ token الحالي (Admin | FinancialDirector | ExecutiveDirector | ...)" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{firebaseIdToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "01 — الحسابات والإدارة (Admin)",
+      "description": "يتطلب دور **Admin** وصلاحية `manage_users` (ما عدا check-national-id و send-board-notice).",
+      "item": [
+        {
+          "name": "إنشاء مستخدم جديد",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"اسم المستخدم\",\n  \"email\": \"user@example.com\",\n  \"username\": \"user01\",\n  \"role\": \"DataEntry\",\n  \"permissions\": [],\n  \"organizationId\": \"{{organizationId}}\",\n  \"branchId\": \"main_branch\",\n  \"imageurl\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/users",
+            "description": "**الصلاحية:** `manage_users`\n**الأدوار:** Admin\n\nإنشاء حساب Firebase Auth + مستند users في Firestore."
+          }
+        },
+        {
+          "name": "تحديث صلاحيات مستخدم",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"FinancialDirector\",\n  \"permissions\": [],\n  \"organizationId\": \"{{organizationId}}\",\n  \"status\": \"Approved\",\n  \"name\": \"المدير المالي\",\n  \"username\": \"cfo01\",\n  \"email\": \"cfo@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/users/{{uid}}/authorization",
+            "description": "**الصلاحية:** `manage_users`\n**الأدوار:** Admin\n\nمثال: تعيين دور FinancialDirector يمنح تلقائياً manage_finance و manage_payroll."
+          }
+        },
+        {
+          "name": "حذف مستخدم",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/admin/users/{{uid}}",
+            "description": "**الصلاحية:** `manage_users`\n**الأدوار:** Admin"
+          }
+        },
+        {
+          "name": "إرسال بريد ترحيب",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"personName\": \"اسم الموظف\",\n  \"jobTitle\": \"مدخل بيانات\",\n  \"role\": \"DataEntry\",\n  \"accountType\": \"staff\",\n  \"permissions\": [],\n  \"entitlementAmount\": 0,\n  \"passwordResetLink\": \"\",\n  \"linkedExistingUser\": false,\n  \"existingUserActivation\": false,\n  \"programName\": \"مؤسسة جمال الخير\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/send-welcome-email",
+            "description": "**الصلاحية:** `manage_users`\n**الأدوار:** Admin"
+          }
+        },
+        {
+          "name": "التحقق من الرقم القومي",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nationalId\": \"29001011234567\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/check-national-id",
+            "description": "**الصلاحية:** `view_beneficiaries`\n**الأدوار:** DataEntry, FieldResearcher, FinancialDirector, ExecutiveDirector, AdministrativeDirector, Admin"
+          }
+        },
+        {
+          "name": "إرسال إشعار مجلس الإدارة",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"board@example.com\",\n  \"subject\": \"إشعار مجلس\",\n  \"title\": \"عنوان الإشعار\",\n  \"body\": \"نص الإشعار\",\n  \"programName\": \"مؤسسة جمال الخير\",\n  \"actionUrl\": \"https://example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/send-board-notice-email",
+            "description": "**الصلاحية:** `send_messages`\n**الأدوار:** Admin, ExecutiveDirector, AdministrativeDirector, BoardMember"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — المصادقة (Auth)",
+      "description": "Endpoints عامة — بدون Bearer token.",
+      "item": [
+        {
+          "name": "طلب إعادة تعيين كلمة المرور",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"programName\": \"مؤسسة جمال الخير\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/password-reset",
+            "description": "لا يتطلب Bearer token.\n**400:** بريد غير صالح — `{ code: \"BAD_REQUEST\", messageAr: \"...\" }`"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — الحالات / سير العمل (Requests)",
+      "item": [
+        {
+          "name": "انتقال حالة طلب مساعدة",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetStatus\": \"Inspection\",\n  \"organizationId\": \"{{organizationId}}\",\n  \"idempotencyKey\": \"{{idempotencyKey}}\",\n  \"comments\": \"ملاحظة الانتقال\"\n}"
+            },
+            "url": "{{baseUrl}}/api/requests/{{requestId}}/transition",
+            "description": "Maker-Checker — الصلاحية تُحدد ديناميكياً حسب الدور والحالة المستهدفة."
+          }
+        },
+        {
+          "name": "سجل تدقيق سير العمل",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{requestId}}/workflow?organizationId={{organizationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "requests", "{{requestId}}", "workflow"],
+              "query": [{ "key": "organizationId", "value": "{{organizationId}}" }]
+            },
+            "description": "**الأدوار:** FinancialDirector, ExecutiveDirector, BoardMember, SuperAdmin"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — المالية (Finance)",
+      "description": "**FinancialDirector** و **Admin** — يتطلب `manage_payroll` أو `manage_finance` (مُصلَح في Sprint 1.2).",
+      "item": [
+        {
+          "name": "اعتماد كشف رواتب",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/finance/payroll/{{payrollId}}/approve",
+            "description": "**الصلاحية:** `manage_payroll`\n**الأدوار:** FinancialDirector, Admin\n\nاعتماد سجل staffPayments (draft → approved)."
+          }
+        },
+        {
+          "name": "تسجيل قيد مالي (Journal)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idempotencyKey\": \"{{idempotencyKey}}\",\n  \"referenceId\": \"ref-001\",\n  \"referenceCollection\": \"expenses\",\n  \"transactionType\": \"ADMIN_EXPENSE\",\n  \"descriptionAr\": \"مصروف إداري\",\n  \"currency\": \"EGP\",\n  \"budgetImpactPiasters\": 0,\n  \"costCenterId\": \"\",\n  \"entries\": [\n    {\n      \"accountId\": \"expense-admin\",\n      \"accountNameAr\": \"مصروفات إدارية\",\n      \"type\": \"debit\",\n      \"amountPiasters\": 1300000\n    },\n    {\n      \"accountId\": \"cash-main\",\n      \"accountNameAr\": \"الخزنة الرئيسية\",\n      \"type\": \"credit\",\n      \"amountPiasters\": 1300000\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/finance/transactions",
+            "description": "**الصلاحية:** `manage_finance`\n**الأدوار:** FinancialDirector, Admin"
+          }
+        },
+        {
+          "name": "مطابقة قيد مالي (Reconcile)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/api/finance/transactions/{{transactionId}}/reconcile",
+            "description": "**الصلاحية:** `manage_finance`\n**الأدوار:** FinancialDirector, Admin"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — OCR والذكاء الاصطناعي",
+      "description": "**الصلاحية:** `view_beneficiaries` — متاح لمدخلي البيانات والباحثين والمديرين.",
+      "item": [
+        {
+          "name": "استخراج بيانات بطاقة الهوية (OCR)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imageBase64\": \"<BASE64_IMAGE_DATA>\",\n  \"mimeType\": \"image/jpeg\"\n}"
+            },
+            "url": "{{baseUrl}}/api/ocr",
+            "description": "**الصلاحية:** `view_beneficiaries`"
+          }
+        },
+        {
+          "name": "تحليل حالة اجتماعية (AI)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"محمد أحمد\",\n  \"nationalId\": \"29001011234567\",\n  \"village\": \"قرية النموذج\",\n  \"province\": \"القليوبية\",\n  \"familyMembers\": 5,\n  \"caseDescription\": \"وصف الحالة الميدانية...\",\n  \"registeredBy\": \"باحث ميداني\"\n}"
+            },
+            "url": "{{baseUrl}}/api/ai-analyze",
+            "description": "**الصلاحية:** `view_beneficiaries`"
+          }
+        }
+      ]
+    }
+  ]
+}

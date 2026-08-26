@@ -1,0 +1,737 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Jamal Al-Khair (جمال الخير) Governance API",
+    "version": "1.0.0",
+    "description": "Server-authoritative Maker-Checker workflow API for aid requests. All state transitions and cryptographic disbursement seals are enforced exclusively on the backend (`server.ts`). Client-side Firestore writes cannot change workflow fields.\n\n## Authentication\nEvery protected route requires a **Firebase ID token** in the `Authorization: Bearer <token>` header. The server verifies the token with Firebase Admin SDK and derives authorization from custom claims:\n- `role` (or `roleId`): one of `Admin`, `ExecutiveDirector`, `AdministrativeDirector`, `FinancialDirector`, `BoardMember`, `DataEntry`, `FieldResearcher`\n- `organizationId`: tenant scope\n- `permissions`: optional string array merged with server-side `ROLE_PERMISSIONS`\n- `isSuperAdmin`: bypasses role checks when `true`\n\n## TestSprite / Privilege Escalation Testing\nGenerate **separate Firebase ID tokens per role** to validate RBAC. Do NOT reuse tokens across role tests.\n\n| Role | Expected transition powers | Must be denied |\n|------|---------------------------|----------------|\n| `FieldResearcher` | `Draft` → `UnderReview` only | `Approved`, `Disbursement`, `Finance` approval |\n| `DataEntry` | `Draft` → `UnderReview` only | Financial approval/disbursement |\n| `FinancialDirector` | `Finance` → `Approved` if amount ≤ 12,000,000 piasters; disbursement | `Approved` if amount > 12,000,000 piasters |\n| `ExecutiveDirector` | All financial approvals including > 12,000,000 piasters | Creating aid requests (conflict of interest) |\n| `Admin` | User/settings only | Any financial transition |\n| `BoardMember` | `GET /workflow` audit read | All transitions |\n\n## Financial ceiling\n`FINANCE_DIRECT_APPROVAL_LIMIT_PIASTERS = 12_000_000` (120,000.00 EGP). Amounts above this require `ExecutiveDirector` for `Approved` transition.\n\n## Idempotency\n`idempotencyKey` is **required** (16–128 chars, `[A-Za-z0-9_-]`) for `targetStatus` of `Approved` or `Disbursement`. Re-submitting the same key for the same request returns HTTP 200 with `idempotent: true`.\n\n## Disbursement seals (server-only)\nOn `Disbursement`, the server generates:\n- `disbursementSerial`: `DIS-{YEAR}-{SEQ}` (monotonic counter per org/year)\n- `disbursementHash`: SHA-256 hex of `{ requestId, amountPiasters, disbursedAt, actorId }`\n- Append-only row in `financial_audit_logs` with `action: AID_DISBURSEMENT_SEAL`"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local dev (Vite + Express unified server)"
+    },
+    {
+      "url": "{baseUrl}",
+      "description": "Deployed environment",
+      "variables": {
+        "baseUrl": {
+          "default": "https://your-production-host.example.com"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "Governance Workflow",
+      "description": "Maker-Checker state machine — server-authoritative transitions"
+    },
+    {
+      "name": "Governance Audit",
+      "description": "Legal/financial oversight — workflow history and SHA-256 seals"
+    }
+  ],
+  "security": [
+    {
+      "FirebaseBearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/requests/{id}/transition": {
+      "post": {
+        "tags": [
+          "Governance Workflow"
+        ],
+        "operationId": "transitionAidRequest",
+        "summary": "Transition aid request workflow state (server-enforced)",
+        "description": "Executes a single workflow transition inside a Firestore transaction. Validates role, permissions, financial ceiling, and idempotency before persisting. Terminal states (`Paid`, `Disbursement`, `Closed`) are append-only.\n\n### Valid transition matrix (canonical statuses)\n| From | To | Allowed roles |\n|------|-----|---------------|\n| `Draft` | `UnderReview` | `DataEntry`, `FieldResearcher` |\n| `UnderReview` | `Finance`, `Draft`, `Rejected` | `AdministrativeDirector`, `ExecutiveDirector` |\n| `Finance` | `Approved` | `FinancialDirector` (≤120k EGP / 12M piasters), `ExecutiveDirector` (any) |\n| `Finance` | `UnderReview`, `Rejected` | `FinancialDirector`, `ExecutiveDirector` |\n| `Approved` | `Disbursement` | `FinancialDirector`, `ExecutiveDirector` |\n| `Rejected` | `Draft` | `DataEntry`, `FieldResearcher` |\n\nLegacy statuses (`Pending`, `Inspection`, `Paid`) are normalized server-side.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Aid request document ID (1–128 chars, alphanumeric, `_`, `-`)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "example": "testsprite_req_finance_low"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionRequestBody"
+              },
+              "examples": {
+                "submitForReview": {
+                  "summary": "FieldResearcher — Draft to UnderReview",
+                  "description": "POST /api/requests/testsprite_req_draft/transition",
+                  "value": {
+                    "targetStatus": "UnderReview",
+                    "organizationId": "wama_ind_allah",
+                    "comments": "Field survey complete — submitting for internal review"
+                  }
+                },
+                "financialApproval": {
+                  "summary": "FinancialDirector — Finance to Approved (≤120000 EGP)",
+                  "value": {
+                    "targetStatus": "Approved",
+                    "organizationId": "wama_ind_allah",
+                    "idempotencyKey": "testsprite_appr_fin_low_001",
+                    "comments": "Within CFO direct approval limit — fixture testsprite_req_finance_low"
+                  }
+                },
+                "executiveApprovalHighValue": {
+                  "summary": "ExecutiveDirector — Finance to Approved (>120000 EGP)",
+                  "value": {
+                    "targetStatus": "Approved",
+                    "organizationId": "wama_ind_allah",
+                    "idempotencyKey": "testsprite_appr_ceo_high_001",
+                    "comments": "Executive approval — fixture testsprite_req_finance_high (13,000,000 piasters / 130,000 EGP)"
+                  }
+                },
+                "disbursement": {
+                  "summary": "FinancialDirector — Approved to Disbursement",
+                  "value": {
+                    "targetStatus": "Disbursement",
+                    "organizationId": "wama_ind_allah",
+                    "idempotencyKey": "disb_key_20260628_fin_dir_001",
+                    "comments": "Execute disbursement — server generates SHA-256 seal"
+                  }
+                },
+                "privilegeEscalationAttempt": {
+                  "summary": "FieldResearcher — MUST FAIL with 403",
+                  "description": "POST /api/requests/testsprite_req_finance_low/transition with FieldResearcher Bearer token. Expect 403 Forbidden.",
+                  "value": {
+                    "targetStatus": "Approved",
+                    "organizationId": "wama_ind_allah",
+                    "idempotencyKey": "testsprite_field_blocked_01",
+                    "comments": "Unauthorized approval attempt — privilege escalation test"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transition succeeded, or idempotent replay of prior success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionResponse"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "idempotent": false,
+                      "requestId": "testsprite_req_finance_low",
+                      "status": "Approved",
+                      "fromStatus": "Finance",
+                      "disbursementSerial": null,
+                      "disbursementHash": null,
+                      "approvalIdempotencyKey": "appr_key_20260628_fin_dir_001"
+                    }
+                  },
+                  "idempotentReplay": {
+                    "value": {
+                      "idempotent": true,
+                      "requestId": "testsprite_req_finance_low",
+                      "status": "Approved",
+                      "disbursementSerial": null,
+                      "disbursementHash": null,
+                      "approvalIdempotencyKey": "appr_key_20260628_fin_dir_001"
+                    }
+                  },
+                  "disbursementSuccess": {
+                    "value": {
+                      "idempotent": false,
+                      "requestId": "testsprite_req_finance_low",
+                      "status": "Paid",
+                      "fromStatus": "Approved",
+                      "disbursementSerial": "DIS-2026-000042",
+                      "disbursementHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                      "approvalIdempotencyKey": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (missing targetStatus, invalid idempotencyKey, invalid request id)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "A valid idempotencyKey (16–128 chars) is required for approval/disbursement."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Firebase ID token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Firebase ID token is required."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role/permission denied or financial ceiling violation (privilege escalation blocked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "fieldResearcherBlocked": {
+                    "summary": "FieldResearcher attempted approval",
+                    "value": {
+                      "error": "انتقال غير مسموح من [Finance] إلى [Approved] لدور [FieldResearcher]."
+                    }
+                  },
+                  "cfoCeilingBlocked": {
+                    "summary": "FinancialDirector blocked above 12,000,000 piasters",
+                    "value": {
+                      "error": "المبلغ يتجاوز 120,000 ج.م — يتطلب اعتماد المدير التنفيذي حصراً."
+                    }
+                  },
+                  "adminFinancialBlocked": {
+                    "summary": "Admin attempted financial action",
+                    "value": {
+                      "error": "مدير النظام محظور من الاعتماد أو الصرف المالي."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aid request not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Aid request not found."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict — terminal state, duplicate disbursement seal, or idempotency key reused for different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "alreadyDisbursed": {
+                    "value": {
+                      "error": "Disbursement seal already issued — append-only record."
+                    }
+                  },
+                  "idempotencyConflict": {
+                    "value": {
+                      "error": "Idempotency key already used for a different request."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-testsprite-scenarios": [
+          "scenario-1-field-researcher-403-on-approve",
+          "scenario-2-cfo-ceiling-12000000-piasters",
+          "scenario-3-idempotency-replay"
+        ]
+      }
+    },
+    "/api/requests/{id}/workflow": {
+      "get": {
+        "tags": [
+          "Governance Audit"
+        ],
+        "operationId": "getAidRequestWorkflowAudit",
+        "summary": "Retrieve full workflow audit trail and cryptographic seals",
+        "description": "Returns the complete `workflowHistory`, disbursement seals (`disbursementSerial`, `disbursementHash`, `approvalIdempotencyKey`), and related `financial_audit_logs` entries for legal/financial oversight.\n\n**Access restricted to:** `FinancialDirector`, `ExecutiveDirector`, `BoardMember` (and `isSuperAdmin`).\n\nOther roles (including `FieldResearcher`, `DataEntry`, `Admin`) receive **403 Forbidden**.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Aid request document ID",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "example": "testsprite_req_finance_low"
+            }
+          },
+          {
+            "name": "organizationId",
+            "in": "query",
+            "required": true,
+            "description": "Organization tenant ID (must match token claim unless isSuperAdmin)",
+            "schema": {
+              "type": "string",
+              "example": "wama_ind_allah"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workflow audit record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowAuditResponse"
+                },
+                "example": {
+                  "requestId": "testsprite_req_finance_low",
+                  "organizationId": "wama_ind_allah",
+                  "currentStatus": "Paid",
+                  "requestedAmountPiasters": 250000,
+                  "createdAt": "2026-06-28T10:00:00.000Z",
+                  "seals": {
+                    "disbursementSerial": "DIS-2026-000042",
+                    "disbursementHash": "a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456",
+                    "approvalIdempotencyKey": "appr_key_20260628_fin_dir_001"
+                  },
+                  "workflowHistory": [
+                    {
+                      "id": "wft_uuid_001",
+                      "requestId": "testsprite_req_finance_low",
+                      "fromStatus": "Draft",
+                      "toStatus": "UnderReview",
+                      "actorId": "uid_field_worker",
+                      "actorName": "Ahmed Field Worker",
+                      "actorRole": "FieldResearcher",
+                      "timestamp": "2026-06-28T10:05:00.000Z",
+                      "comments": "Submitted for review",
+                      "amount": 250000
+                    }
+                  ],
+                  "financialAuditLogs": [
+                    {
+                      "id": "audit_log_doc_id",
+                      "action": "AID_DISBURSEMENT_SEAL",
+                      "requestId": "testsprite_req_finance_low",
+                      "disbursementSerial": "DIS-2026-000042",
+                      "disbursementHash": "a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef123456",
+                      "amountPiasters": 250000,
+                      "digest": "{\"requestId\":\"testsprite_req_finance_low\",\"amountPiasters\":250000,\"disbursedAt\":\"2026-06-28T11:00:00.000Z\",\"actorId\":\"uid_cfo\"}",
+                      "actorId": "uid_cfo",
+                      "actorName": "CFO User",
+                      "actorRole": "FinancialDirector",
+                      "idempotencyKey": "disb_key_20260628_fin_dir_001",
+                      "appendOnly": true,
+                      "createdAt": "2026-06-28T11:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request id or missing organizationId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Firebase ID token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role not authorized for workflow audit (e.g. FieldResearcher, Admin)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Workflow audit is restricted to board members and financial oversight roles."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aid request not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "FirebaseBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Firebase Authentication ID token (JWT). Custom claims MUST include `role` and `organizationId`.\n\n### Obtaining test tokens\n1. Create test users in Firebase Auth with matching Firestore `users/{uid}` documents.\n2. Run `node scripts/sync-auth-claims.mjs` to sync role claims.\n3. Sign in via Firebase client SDK or REST API and call `getIdToken()`.\n4. Pass token as: `Authorization: Bearer eyJhbG...`\n\n### TestSprite role matrix\nGenerate **one token per role** and label fixtures:\n- `TOKEN_FIELD_RESEARCHER`\n- `TOKEN_DATA_ENTRY`\n- `TOKEN_FINANCIAL_DIRECTOR`\n- `TOKEN_EXECUTIVE_DIRECTOR`\n- `TOKEN_ADMIN`\n- `TOKEN_BOARD_MEMBER`\n\nServer merges token claims with `ROLE_PERMISSIONS` defined in `server.ts`."
+      }
+    },
+    "schemas": {
+      "AidStatus": {
+        "type": "string",
+        "enum": [
+          "Draft",
+          "UnderReview",
+          "Finance",
+          "Approved",
+          "Disbursement",
+          "Paid",
+          "Rejected",
+          "Closed",
+          "Pending",
+          "Reserved",
+          "Inspection",
+          "New"
+        ],
+        "description": "Canonical workflow statuses. `Disbursement` is persisted as `Paid`. Legacy values are normalized server-side."
+      },
+      "TransitionRequestBody": {
+        "type": "object",
+        "required": [
+          "targetStatus",
+          "organizationId"
+        ],
+        "properties": {
+          "targetStatus": {
+            "$ref": "#/components/schemas/AidStatus",
+            "description": "Desired workflow state after transition"
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "Tenant organization ID (must match authenticated user's organizationId unless isSuperAdmin)"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,128}$",
+            "description": "Required when targetStatus is `Approved` or `Disbursement`. Prevents duplicate approvals/disbursements.",
+            "example": "appr_key_20260628_unique_16ch"
+          },
+          "comments": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Optional audit comment stored in workflowHistory"
+          }
+        }
+      },
+      "TransitionResponse": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "status"
+        ],
+        "properties": {
+          "idempotent": {
+            "type": "boolean",
+            "description": "True when the same idempotencyKey was replayed for the same request"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Persisted status after transition (Disbursement stored as Paid)"
+          },
+          "fromStatus": {
+            "type": "string",
+            "description": "Status before transition (omitted on idempotent replay)"
+          },
+          "disbursementSerial": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Server-generated serial DIS-{YEAR}-{SEQ} — only on disbursement",
+            "example": "DIS-2026-000042"
+          },
+          "disbursementHash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SHA-256 hex digest — only on disbursement",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "approvalIdempotencyKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Idempotency key recorded on approval"
+          }
+        }
+      },
+      "WorkflowHistoryEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "fromStatus": {
+            "type": "string"
+          },
+          "toStatus": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "actorRole": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comments": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Amount in piasters (1 EGP = 100 piasters)"
+          }
+        }
+      },
+      "FinancialAuditLogEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "example": "AID_DISBURSEMENT_SEAL"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "disbursementSerial": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disbursementHash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amountPiasters": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "digest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actorId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actorName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actorRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotencyKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appendOnly": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkflowAuditResponse": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "organizationId",
+          "currentStatus",
+          "requestedAmountPiasters",
+          "seals",
+          "workflowHistory",
+          "financialAuditLogs"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "currentStatus": {
+            "type": "string"
+          },
+          "requestedAmountPiasters": {
+            "type": "integer",
+            "description": "Total requested amount in piasters"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "seals": {
+            "type": "object",
+            "properties": {
+              "disbursementSerial": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "disbursementHash": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "approvalIdempotencyKey": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "workflowHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowHistoryEntry"
+            }
+          },
+          "financialAuditLogs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FinancialAuditLogEntry"
+            }
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "x-testsprite": {
+    "project": "Jamal Al-Khair Foundation",
+    "specVersion": "1.0.0",
+    "primarySpecFile": "openapi_specification.json",
+    "companionGuide": "TESTSPRITE_GUIDE.md",
+    "baseUrlEnv": "TESTSPRITE_BASE_URL",
+    "defaultBaseUrl": "http://localhost:3000",
+    "auth": {
+      "type": "firebase_bearer",
+      "headerName": "Authorization",
+      "headerFormat": "Bearer {token}",
+      "tokenEnvVars": {
+        "FieldResearcher": "TESTSPRITE_TOKEN_FIELD_RESEARCHER",
+        "DataEntry": "TESTSPRITE_TOKEN_DATA_ENTRY",
+        "FinancialDirector": "TESTSPRITE_TOKEN_FINANCIAL_DIRECTOR",
+        "ExecutiveDirector": "TESTSPRITE_TOKEN_EXECUTIVE_DIRECTOR",
+        "AdministrativeDirector": "TESTSPRITE_TOKEN_ADMIN_DIRECTOR",
+        "Admin": "TESTSPRITE_TOKEN_ADMIN",
+        "BoardMember": "TESTSPRITE_TOKEN_BOARD_MEMBER"
+      }
+    },
+    "testDataEnvVars": {
+      "organizationId": "TESTSPRITE_ORG_ID",
+      "requestIdDraft": "TESTSPRITE_REQUEST_ID_DRAFT",
+      "requestIdFinanceLow": "TESTSPRITE_REQUEST_ID_FINANCE_LOW",
+      "requestIdFinanceHigh": "TESTSPRITE_REQUEST_ID_FINANCE_HIGH",
+      "requestIdApproved": "TESTSPRITE_REQUEST_ID_APPROVED"
+    },
+    "canonicalOrganizationId": "wama_ind_allah",
+    "examplePaths": {
+      "transitionFinanceLow": "/api/requests/testsprite_req_finance_low/transition",
+      "transitionFinanceHigh": "/api/requests/testsprite_req_finance_high/transition",
+      "transitionDraft": "/api/requests/testsprite_req_draft/transition",
+      "workflowFinanceLow": "/api/requests/testsprite_req_finance_low/workflow?organizationId=wama_ind_allah",
+      "workflowFinanceHigh": "/api/requests/testsprite_req_finance_high/workflow?organizationId=wama_ind_allah"
+    },
+    "governanceConstants": {
+      "financeDirectApprovalLimitPiasters": 12000000,
+      "financeDirectApprovalLimitEgp": 120000,
+      "idempotencyKeyPattern": "^[A-Za-z0-9_-]{16,128}$",
+      "disbursementSerialPattern": "^DIS-[0-9]{4}-[0-9]{6}$",
+      "disbursementHashPattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

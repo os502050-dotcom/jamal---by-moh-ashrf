@@ -1,0 +1,888 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum MeetingAttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum MeetingMinutesStatus {
+  DRAFT
+  APPROVED
+}
+
+enum OverrideEffect {
+  GRANT
+  REVOKE
+}
+
+enum AuthorizationAction {
+  GRANT
+  REVOKE
+  ROLE_CHANGE
+}
+
+enum AuthorizationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum AidRequestStatus {
+  DRAFT
+  PENDING_REVIEW
+  FIELD_INSPECTION
+  FINANCIAL_REVIEW
+  BOARD_APPROVAL
+  APPROVED
+  PAID
+  ARCHIVED
+  REJECTED
+}
+
+enum FinancialStatus {
+  PENDING
+  APPROVED
+  POSTED
+  REVERSED
+  CANCELLED
+}
+
+enum TransactionDirection {
+  DEBIT
+  CREDIT
+}
+
+enum StaffAssignmentType {
+  PRIMARY
+  SECONDARY
+  ACTING
+  TEMPORARY
+}
+
+enum StaffAssignmentStatus {
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+model Organization {
+  id                    String                       @id @default(uuid()) @db.Char(36)
+  slug                  String                       @unique @db.VarChar(120)
+  name                  String                       @db.VarChar(240)
+  status                RecordStatus                 @default(ACTIVE)
+  legacyAliases         Json                         @default("[]") @map("legacy_aliases")
+  createdAt             DateTime                     @default(now()) @map("created_at")
+  updatedAt             DateTime                     @updatedAt @map("updated_at")
+  deletedAt             DateTime?                    @map("deleted_at")
+  aliases               OrganizationAlias[]
+  users                 User[]
+  costCenters           CostCenter[]
+  beneficiaries         Beneficiary[]
+  aidRequests           AidRequest[]
+  budgets               Budget[]
+  financialTransactions FinancialTransaction[]
+  auditLogs             AuditLog[]
+  governanceAuditLogs   GovernanceAuditLog[]
+  financialAuditLogs    FinancialAuditLog[]
+  authorizationRequests AuthorizationChangeRequest[]
+  counters              Counter[]
+  financialIdempotency  FinancialIdempotency[]
+  workflowIdempotency   WorkflowIdempotency[]
+  passwordResetTokens   PasswordResetToken[]
+  refreshTokens         RefreshToken[]
+  notifications         Notification[]
+  notificationPreferences NotificationPreference[]
+  settings              OrganizationSetting[]
+  administrativeUnits  AdministrativeUnit[]
+  administrativePositions AdministrativePosition[]
+  staffAssignments     StaffAssignment[]
+  permissionOverrides  UserPermissionOverride[]
+  eligibilityCriteria  EligibilityCriterion[]
+  seasonalProjects     SeasonalProject[]
+  workflowTasks        WorkflowTask[]
+  workflowHistory      WorkflowHistory[]
+  documents            Document[]
+  meetings             Meeting[]
+  boardMembers         BoardMember[]
+  meetingAgendaItems   MeetingAgendaItem[]
+  meetingAttendance    MeetingAttendance[]
+  meetingMinutes       MeetingMinutes[]
+  boardDecisions       BoardDecision[]
+  emailTemplates       EmailTemplate[]
+
+  @@index([status, deletedAt])
+  @@map("organizations")
+}
+
+model OrganizationSetting {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  category       String       @db.VarChar(40)
+  key            String       @db.VarChar(120)
+  value          Json
+  valueType      String       @map("value_type") @db.VarChar(20)
+  updatedBy      String?      @map("updated_by") @db.Char(36)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, category, key])
+  @@index([organizationId, category])
+  @@map("organization_settings")
+}
+
+model OrganizationAlias {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  legacyAlias    String       @unique @map("legacy_alias") @db.VarChar(160)
+  sourceSystem   String       @default("legacy") @map("source_system") @db.VarChar(80)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([organizationId])
+  @@map("organization_aliases")
+}
+
+model OperatingYear {
+  id        String       @id @default(uuid()) @db.Char(36)
+  year      Int          @unique
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  @@map("operating_years")
+}
+
+model CostCenter {
+  id             String                 @id @default(uuid()) @db.Char(36)
+  organizationId String                 @map("organization_id") @db.Char(36)
+  code           String                 @db.VarChar(80)
+  name           String                 @db.VarChar(200)
+  active         Boolean                @default(true)
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  transactions   FinancialTransaction[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@map("cost_centers")
+}
+
+model User {
+  id                  String                       @id @default(uuid()) @db.Char(36)
+  organizationId      String                       @map("organization_id") @db.Char(36)
+  email               String                       @db.VarChar(320)
+  fullName            String                       @map("full_name") @db.VarChar(240)
+  passwordHash        String                       @map("password_hash") @db.VarChar(255)
+  status              RecordStatus                 @default(PENDING)
+  isSuperAdmin        Boolean                      @default(false) @map("is_super_admin")
+  roleId              String?                      @map("role_id") @db.Char(36)
+  createdAt           DateTime                     @default(now()) @map("created_at")
+  updatedAt           DateTime                     @updatedAt @map("updated_at")
+  deletedAt           DateTime?                    @map("deleted_at")
+  passwordChangedAt   DateTime?                    @map("password_changed_at")
+  failedLoginCount    Int                          @default(0) @map("failed_login_count")
+  lastFailedLoginAt   DateTime?                    @map("last_failed_login_at")
+  lockedUntil         DateTime?                    @map("locked_until")
+  lastLoginAt         DateTime?                    @map("last_login_at")
+  mustChangePassword  Boolean                      @default(false) @map("must_change_password")
+  organization        Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  role                Role?                        @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  userRoles           UserRole[]
+  overrides           UserPermissionOverride[]     @relation("overrideTarget")
+  createdOverrides    UserPermissionOverride[]     @relation("overrideCreator")
+  approvedOverrides   UserPermissionOverride[]     @relation("overrideApprover")
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  notifications       Notification[]           @relation("notificationRecipient")
+  createdNotifications Notification[]          @relation("notificationCreator")
+  notificationPreferences NotificationPreference[]
+  requestedChanges    AuthorizationChangeRequest[] @relation("requester")
+  targetChanges       AuthorizationChangeRequest[] @relation("target")
+  approvals           AuthorizationChangeRequest[] @relation("approver")
+  staffAssignments    StaffAssignment[]
+
+  @@unique([organizationId, email])
+  @@index([organizationId, status])
+  @@map("users")
+}
+
+model AdministrativeUnit {
+  id             String                   @id @default(uuid()) @db.Char(36)
+  organizationId String                   @map("organization_id") @db.Char(36)
+  name           String                   @db.VarChar(200)
+  code           String                   @db.VarChar(80)
+  description    String?                  @db.VarChar(2000)
+  parentId       String?                  @map("parent_id") @db.Char(36)
+  active         Boolean                  @default(true)
+  sortOrder      Int                      @default(0) @map("sort_order")
+  createdBy      String                   @map("created_by") @db.Char(36)
+  updatedBy      String?                  @map("updated_by") @db.Char(36)
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+  deletedAt      DateTime?                @map("deleted_at")
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parent         AdministrativeUnit?      @relation("AdministrativeUnitHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children       AdministrativeUnit[]     @relation("AdministrativeUnitHierarchy")
+  positions      AdministrativePosition[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, parentId, active])
+  @@map("administrative_units")
+}
+
+model AdministrativePosition {
+  id                  String                       @id @default(uuid()) @db.Char(36)
+  organizationId      String                       @map("organization_id") @db.Char(36)
+  unitId              String                       @map("unit_id") @db.Char(36)
+  title               String                       @db.VarChar(200)
+  code                String                       @db.VarChar(80)
+  description         String?                      @db.VarChar(2000)
+  reportsToPositionId String?                      @map("reports_to_position_id") @db.Char(36)
+  capacity            Int                          @default(1)
+  active              Boolean                      @default(true)
+  createdBy           String                       @map("created_by") @db.Char(36)
+  updatedBy           String?                      @map("updated_by") @db.Char(36)
+  createdAt           DateTime                     @default(now()) @map("created_at")
+  updatedAt           DateTime                     @updatedAt @map("updated_at")
+  deletedAt           DateTime?                    @map("deleted_at")
+  organization        Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  unit                AdministrativeUnit           @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  reportsTo           AdministrativePosition?      @relation("PositionReporting", fields: [reportsToPositionId], references: [id], onDelete: Restrict)
+  directReportPositions AdministrativePosition[]   @relation("PositionReporting")
+  assignments         StaffAssignment[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, unitId, active])
+  @@index([organizationId, reportsToPositionId], map: "administrative_positions_organization_id_reports_to_position_id")
+  @@map("administrative_positions")
+}
+
+model StaffAssignment {
+  id                  String                 @id @default(uuid()) @db.Char(36)
+  organizationId      String                 @map("organization_id") @db.Char(36)
+  userId              String                 @map("user_id") @db.Char(36)
+  positionId          String                 @map("position_id") @db.Char(36)
+  managerAssignmentId String?                @map("manager_assignment_id") @db.Char(36)
+  type                StaffAssignmentType    @default(PRIMARY)
+  status              StaffAssignmentStatus  @default(ACTIVE)
+  startsAt            DateTime               @map("starts_at")
+  endsAt              DateTime?              @map("ends_at")
+  notes               String?                @db.VarChar(2000)
+  createdBy           String                 @map("created_by") @db.Char(36)
+  endedBy             String?                @map("ended_by") @db.Char(36)
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+  organization        Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user                User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  position            AdministrativePosition @relation(fields: [positionId], references: [id], onDelete: Restrict)
+  managerAssignment   StaffAssignment?       @relation("AssignmentManagement", fields: [managerAssignmentId], references: [id], onDelete: Restrict)
+  directReports       StaffAssignment[]      @relation("AssignmentManagement")
+
+  @@index([organizationId, userId, status])
+  @@index([organizationId, positionId, status])
+  @@index([organizationId, managerAssignmentId, status], map: "staff_assignments_organization_id_manager_assignment_id_status_")
+  @@map("staff_assignments")
+}
+
+model Role {
+  id              String           @id @default(uuid()) @db.Char(36)
+  code            String           @unique @db.VarChar(80)
+  name            String           @db.VarChar(160)
+  description     String?
+  users           User[]
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String                   @id @default(uuid()) @db.Char(36)
+  code            String                   @unique @db.VarChar(120)
+  name            String                   @db.VarChar(160)
+  sensitivity     String                   @db.VarChar(40)
+  rolePermissions RolePermission[]
+  overrides       UserPermissionOverride[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId     String   @map("user_id") @db.Char(36)
+  roleId     String   @map("role_id") @db.Char(36)
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Char(36)
+  permissionId String     @map("permission_id") @db.Char(36)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermissionOverride {
+  id             String         @id @default(uuid()) @db.Char(36)
+  organizationId String         @map("organization_id") @db.Char(36)
+  userId         String         @map("user_id") @db.Char(36)
+  permissionId   String         @map("permission_id") @db.Char(36)
+  effect         OverrideEffect
+  reason         String
+  requestId      String?        @map("request_id") @db.Char(36)
+  startsAt       DateTime       @default(now()) @map("starts_at")
+  expiresAt      DateTime?      @map("expires_at")
+  revokedAt      DateTime?      @map("revoked_at")
+  createdById    String         @map("created_by_id") @db.Char(36)
+  approvedById   String?        @map("approved_by_id") @db.Char(36)
+  user           User           @relation("overrideTarget", fields: [userId], references: [id], onDelete: Restrict)
+  permission     Permission     @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+  creator        User           @relation("overrideCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approver       User?          @relation("overrideApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId, permissionId, effect, startsAt])
+  @@index([organizationId, userId])
+  @@map("user_permission_overrides")
+}
+
+model RefreshToken {
+  id                String         @id @default(uuid()) @db.Char(36)
+  organizationId    String         @map("organization_id") @db.Char(36)
+  userId            String         @map("user_id") @db.Char(36)
+  jti               String         @unique @db.Char(36)
+  tokenHash         String         @unique @map("token_hash") @db.VarChar(255)
+  expiresAt         DateTime       @map("expires_at")
+  revokedAt         DateTime?      @map("revoked_at")
+  replacedById      String?        @unique @map("replaced_by_id") @db.Char(36)
+  familyId          String         @default(uuid()) @map("family_id") @db.Char(36)
+  parentTokenId     String?        @map("parent_token_id") @db.Char(36)
+  revokedReason     String?        @map("revoked_reason") @db.VarChar(80)
+  reuseDetectedAt   DateTime?      @map("reuse_detected_at")
+  lastUsedAt        DateTime?      @map("last_used_at")
+  ipHash            String?        @map("ip_hash") @db.VarChar(128)
+  userAgent         String?        @map("user_agent") @db.VarChar(512)
+  createdAt         DateTime       @default(now()) @map("created_at")
+  user              User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  parentToken       RefreshToken?  @relation("refresh_parent", fields: [parentTokenId], references: [id], onDelete: Restrict)
+  replacedBy        RefreshToken?  @relation("refresh_replacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  childTokens       RefreshToken[] @relation("refresh_parent")
+  replacementSource RefreshToken?  @relation("refresh_replacement")
+
+  @@index([userId, expiresAt])
+  @@index([organizationId, userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id              String       @id @default(uuid()) @db.Char(36)
+  organizationId  String       @map("organization_id") @db.Char(36)
+  userId          String       @map("user_id") @db.Char(36)
+  tokenHash       String       @unique @map("token_hash") @db.VarChar(255)
+  expiresAt       DateTime     @map("expires_at")
+  consumedAt      DateTime?    @map("consumed_at")
+  revokedAt       DateTime?    @map("revoked_at")
+  requestedAt     DateTime     @default(now()) @map("requested_at")
+  requestedIpHash String?      @map("requested_ip_hash") @db.VarChar(128)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user            User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@index([organizationId, userId])
+  @@index([organizationId, userId, expiresAt], map: "password_reset_tokens_organization_id_user_id_expires_at_idx")
+  @@map("password_reset_tokens")
+}
+
+model Beneficiary {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  nationalId     String       @map("national_id") @db.VarChar(80)
+  name           String       @db.VarChar(240)
+  status         RecordStatus @default(ACTIVE)
+  profile        Json         @default("{}")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  deletedAt      DateTime?    @map("deleted_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  aidRequests    AidRequest[]
+
+  @@unique([organizationId, nationalId])
+  @@index([organizationId, status])
+  @@map("beneficiaries")
+}
+
+model EligibilityCriterion {
+  id             String           @id @default(uuid()) @db.Char(36)
+  organizationId String           @map("organization_id") @db.Char(36)
+  projectId      String?          @map("project_id") @db.Char(36)
+  code           String           @db.VarChar(100)
+  definition     Json
+  active         Boolean          @default(true)
+  project        SeasonalProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, code])
+  @@map("eligibility_criteria")
+}
+
+model SeasonalProject {
+  id             String                 @id @default(uuid()) @db.Char(36)
+  organizationId String                 @map("organization_id") @db.Char(36)
+  name           String                 @db.VarChar(200)
+  status         RecordStatus           @default(ACTIVE)
+  startsOn       DateTime?              @map("starts_on") @db.Date
+  endsOn         DateTime?              @map("ends_on") @db.Date
+  criteria       EligibilityCriterion[]
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status])
+  @@map("seasonal_projects")
+}
+
+model AidRequest {
+  id              String                    @id @default(uuid()) @db.Char(36)
+  organizationId  String                    @map("organization_id") @db.Char(36)
+  beneficiaryId   String                    @map("beneficiary_id") @db.Char(36)
+  status          AidRequestStatus          @default(DRAFT)
+  requestedAmount Decimal                   @map("requested_amount") @db.Decimal(18, 2)
+  approvedAmount  Decimal?                  @map("approved_amount") @db.Decimal(18, 2)
+  reason          String?
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+  beneficiary     Beneficiary               @relation(fields: [beneficiaryId], references: [id], onDelete: Restrict)
+  history         AidRequestStatusHistory[]
+  tasks           WorkflowTask[]
+  transactions    FinancialTransaction[]
+  organization    Organization              @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status, createdAt])
+  @@map("aid_requests")
+}
+
+model AidRequestStatusHistory {
+  id          String            @id @default(uuid()) @db.Char(36)
+  requestId   String            @map("request_id") @db.Char(36)
+  fromStatus  AidRequestStatus? @map("from_status")
+  toStatus    AidRequestStatus  @map("to_status")
+  actorUserId String?           @map("actor_user_id") @db.Char(36)
+  reason      String?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  request     AidRequest        @relation(fields: [requestId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt])
+  @@map("aid_request_status_history")
+}
+
+model WorkflowTask {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  requestId      String       @map("request_id") @db.Char(36)
+  assigneeId     String?      @map("assignee_id") @db.Char(36)
+  status         RecordStatus @default(PENDING)
+  dueAt          DateTime?    @map("due_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  request        AidRequest   @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, dueAt])
+  @@map("workflow_tasks")
+}
+
+model WorkflowHistory {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @map("organization_id") @db.Char(36)
+  requestId      String   @map("request_id") @db.Char(36)
+  fromStatus     String?  @map("from_status")
+  toStatus       String   @map("to_status")
+  actorUserId    String?  @map("actor_user_id") @db.Char(36)
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, requestId, createdAt])
+  @@map("workflow_history")
+}
+
+model Budget {
+  id             String                 @id @default(uuid()) @db.Char(36)
+  organizationId String                 @map("organization_id") @db.Char(36)
+  fiscalYear     Int                    @map("fiscal_year")
+  status         RecordStatus           @default(PENDING)
+  total          Decimal                @db.Decimal(18, 2)
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  lines          BudgetLine[]
+  transactions   FinancialTransaction[]
+
+  @@unique([organizationId, fiscalYear])
+  @@index([organizationId, status])
+  @@map("budgets")
+}
+
+model BudgetLine {
+  id           String  @id @default(uuid()) @db.Char(36)
+  budgetId     String  @map("budget_id") @db.Char(36)
+  costCenterId String? @map("cost_center_id") @db.Char(36)
+  category     String  @db.VarChar(160)
+  amount       Decimal @db.Decimal(18, 2)
+  budget       Budget  @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@index([budgetId])
+  @@map("budget_lines")
+}
+
+model FinancialTransaction {
+  id             String               @id @default(uuid()) @db.Char(36)
+  organizationId String               @map("organization_id") @db.Char(36)
+  budgetId       String?              @map("budget_id") @db.Char(36)
+  costCenterId   String?              @map("cost_center_id") @db.Char(36)
+  requestId      String?              @map("request_id") @db.Char(36)
+  amount         Decimal              @db.Decimal(18, 2)
+  currency       String               @default("EGP") @db.Char(3)
+  direction      TransactionDirection
+  status         FinancialStatus      @default(PENDING)
+  idempotencyKey String               @map("idempotency_key") @db.VarChar(160)
+  reversalOfId   String?              @map("reversal_of_id") @db.Char(36)
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  deletedAt      DateTime?            @map("deleted_at")
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  budget         Budget?              @relation(fields: [budgetId], references: [id], onDelete: Restrict)
+  costCenter     CostCenter?          @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  request        AidRequest?          @relation(fields: [requestId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, costCenterId, createdAt])
+  @@map("financial_transactions")
+}
+
+model FinancialIdempotency {
+  id                String            @id @default(uuid()) @db.Char(36)
+  organizationId    String            @map("organization_id") @db.Char(36)
+  actorUserId       String            @map("actor_user_id") @db.Char(36)
+  operationType     String            @map("operation_type") @db.VarChar(120)
+  idempotencyKey    String            @map("idempotency_key") @db.VarChar(160)
+  requestHash       String            @map("request_hash") @db.VarChar(128)
+  resourceType      String?           @map("resource_type") @db.VarChar(120)
+  resourceId        String?           @map("resource_id") @db.Char(36)
+  status            IdempotencyStatus
+  responseCode      Int?              @map("response_code")
+  responseReference String?           @map("response_reference")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  expiresAt         DateTime          @map("expires_at")
+  completedAt       DateTime?         @map("completed_at")
+  failedAt          DateTime?         @map("failed_at")
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, operationType, idempotencyKey])
+  @@index([expiresAt])
+  @@map("financial_idempotency")
+}
+
+model WorkflowIdempotency {
+  id                String            @id @default(uuid()) @db.Char(36)
+  organizationId    String            @map("organization_id") @db.Char(36)
+  actorUserId       String            @map("actor_user_id") @db.Char(36)
+  operationType     String            @map("operation_type") @db.VarChar(120)
+  idempotencyKey    String            @map("idempotency_key") @db.VarChar(160)
+  requestHash       String            @map("request_hash") @db.VarChar(128)
+  resourceType      String?           @map("resource_type") @db.VarChar(120)
+  resourceId        String?           @map("resource_id") @db.Char(36)
+  status            IdempotencyStatus
+  responseCode      Int?              @map("response_code")
+  responseReference String?           @map("response_reference")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  expiresAt         DateTime          @map("expires_at")
+  completedAt       DateTime?         @map("completed_at")
+  failedAt          DateTime?         @map("failed_at")
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, operationType, idempotencyKey])
+  @@index([expiresAt])
+  @@map("workflow_idempotency")
+}
+
+model AuthorizationChangeRequest {
+  id              String              @id @default(uuid()) @db.Char(36)
+  organizationId  String              @map("organization_id") @db.Char(36)
+  requesterUserId String              @map("requester_user_id") @db.Char(36)
+  targetUserId    String              @map("target_user_id") @db.Char(36)
+  permissionId    String?             @map("permission_id") @db.Char(36)
+  action          AuthorizationAction
+  currentState    Json                @map("current_state")
+  requestedState  Json                @map("requested_state")
+  reason          String
+  status          AuthorizationStatus @default(PENDING)
+  approverUserId  String?             @map("approver_user_id") @db.Char(36)
+  reviewedAt      DateTime?           @map("reviewed_at")
+  expiresAt       DateTime?           @map("expires_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requester       User                @relation("requester", fields: [requesterUserId], references: [id], onDelete: Restrict)
+  target          User                @relation("target", fields: [targetUserId], references: [id], onDelete: Restrict)
+  approver        User?               @relation("approver", fields: [approverUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status])
+  @@map("authorization_change_requests")
+}
+
+model GovernanceAuditLog {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  actorUserId    String?      @map("actor_user_id") @db.Char(36)
+  action         String       @db.VarChar(120)
+  entityType     String       @map("entity_type") @db.VarChar(120)
+  entityId       String?      @map("entity_id") @db.Char(36)
+  details        Json
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@map("governance_audit_logs")
+}
+
+model AuditLog {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  actorUserId    String?      @map("actor_user_id") @db.Char(36)
+  action         String       @db.VarChar(120)
+  entityType     String       @map("entity_type") @db.VarChar(120)
+  entityId       String?      @map("entity_id") @db.Char(36)
+  details        Json
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@map("audit_logs")
+}
+
+model FinancialAuditLog {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  actorUserId    String?      @map("actor_user_id") @db.Char(36)
+  transactionId  String?      @map("transaction_id") @db.Char(36)
+  action         String       @db.VarChar(120)
+  details        Json
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, createdAt])
+  @@map("financial_audit_logs")
+}
+
+model Counter {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  name           String       @db.VarChar(120)
+  value          BigInt       @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, name])
+  @@map("counters")
+}
+
+model Document {
+  id             String    @id @default(uuid()) @db.Char(36)
+  organizationId String    @map("organization_id") @db.Char(36)
+  ownerId        String?   @map("owner_id") @db.Char(36)
+  storageKey     String    @map("storage_key") @db.VarChar(500)
+  mimeType       String    @map("mime_type") @db.VarChar(120)
+  sizeBytes      BigInt    @map("size_bytes")
+  checksum       String?   @db.VarChar(128)
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, storageKey])
+  @@index([organizationId, createdAt])
+  @@map("documents")
+}
+
+model Notification {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  recipientId    String       @map("recipient_id") @db.Char(36)
+  type           String       @db.VarChar(80)
+  title          String       @default("") @db.VarChar(200)
+  message        String       @default("") @db.VarChar(2000)
+  severity       String       @default("INFO") @db.VarChar(20)
+  resourceType   String?      @map("resource_type") @db.VarChar(80)
+  resourceId     String?      @map("resource_id") @db.Char(36)
+  actionUrl      String?      @map("action_url") @db.VarChar(500)
+  payload        Json         @default("{}")
+  createdBy      String?      @map("created_by") @db.Char(36)
+  readAt         DateTime?    @map("read_at")
+  deletedAt      DateTime?    @map("deleted_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipient      User         @relation("notificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  creator        User?        @relation("notificationCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, recipientId, readAt, deletedAt], map: "notifications_organization_id_recipient_id_read_at_deleted_at_i")
+  @@index([organizationId, recipientId, createdAt])
+  @@index([organizationId, type])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id               String       @id @default(uuid()) @db.Char(36)
+  organizationId   String       @map("organization_id") @db.Char(36)
+  userId           String       @map("user_id") @db.Char(36)
+  notificationType String       @map("notification_type") @db.VarChar(80)
+  inAppEnabled     Boolean      @default(true) @map("in_app_enabled")
+  emailEnabled     Boolean      @default(false) @map("email_enabled")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId, notificationType], map: "notification_preferences_organization_id_user_id_notification_t")
+  @@index([organizationId, userId])
+  @@map("notification_preferences")
+}
+
+model Meeting {
+  id             String          @id @default(uuid()) @db.Char(36)
+  organizationId String          @map("organization_id") @db.Char(36)
+  title          String          @db.VarChar(240)
+  startsAt       DateTime        @map("starts_at")
+  status         RecordStatus    @default(PENDING)
+  decisions      BoardDecision[]
+  agendaItems    MeetingAgendaItem[]
+  attendance     MeetingAttendance[]
+  minutes        MeetingMinutes?
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, startsAt])
+  @@map("meetings")
+}
+
+model BoardMember {
+  id             String  @id @default(uuid()) @db.Char(36)
+  organizationId String  @map("organization_id") @db.Char(36)
+  userId         String? @map("user_id") @db.Char(36)
+  name           String  @db.VarChar(240)
+  role           String  @db.VarChar(120)
+  active         Boolean @default(true)
+  attendance     MeetingAttendance[]
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, active])
+  @@map("board_members")
+}
+
+model MeetingAgendaItem {
+  id             String   @id @default(uuid()) @db.Char(36)
+  organizationId String   @map("organization_id") @db.Char(36)
+  meetingId      String   @map("meeting_id") @db.Char(36)
+  title          String   @db.VarChar(240)
+  description    String?
+  position       Int
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  meeting        Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([meetingId, position])
+  @@index([organizationId, meetingId])
+  @@map("meeting_agenda_items")
+}
+
+model MeetingAttendance {
+  id             String                  @id @default(uuid()) @db.Char(36)
+  organizationId String                  @map("organization_id") @db.Char(36)
+  meetingId      String                  @map("meeting_id") @db.Char(36)
+  memberId       String                  @map("member_id") @db.Char(36)
+  status         MeetingAttendanceStatus
+  createdAt      DateTime                @default(now()) @map("created_at")
+  updatedAt      DateTime                @updatedAt @map("updated_at")
+  meeting        Meeting                 @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  member         BoardMember             @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([meetingId, memberId])
+  @@index([organizationId, meetingId])
+  @@map("meeting_attendance")
+}
+
+model MeetingMinutes {
+  id             String               @id @default(uuid()) @db.Char(36)
+  organizationId String               @map("organization_id") @db.Char(36)
+  meetingId      String               @unique @map("meeting_id") @db.Char(36)
+  content        String
+  status         MeetingMinutesStatus @default(DRAFT)
+  approvedAt     DateTime?            @map("approved_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  meeting        Meeting              @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, meetingId])
+  @@map("meeting_minutes")
+}
+
+model BoardDecision {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  meetingId      String?      @map("meeting_id") @db.Char(36)
+  decision       String
+  status         RecordStatus @default(PENDING)
+  decidedAt      DateTime?    @map("decided_at")
+  meeting        Meeting?     @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, decidedAt])
+  @@map("board_decisions")
+}
+
+model EmailTemplate {
+  id             String  @id @default(uuid()) @db.Char(36)
+  organizationId String  @map("organization_id") @db.Char(36)
+  code           String  @db.VarChar(100)
+  subject        String
+  bodyText       String
+  bodyHtml       String?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, code])
+  @@map("email_templates")
+}
