@@ -715,17 +715,36 @@ app.post('/api/ai-analyze', requireApiAuth, async (req, res) => {
 // behaviour and this only fills in what was previously unreachable.
 app.use('/api', apiRouter);
 
-async function startServer() {
-  const PORT = Number(process.env.PORT || 3000);
+/**
+ * Serves the built SPA alongside the API. A serverless host does this itself
+ * from the CDN, so it is only wired up for a long-running process.
+ */
+function serveStaticSpa() {
   const distPath = path.join(process.cwd(), 'dist');
   app.use(express.static(distPath));
   app.get('*', (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
   });
+}
+
+async function startServer() {
+  const PORT = Number(process.env.PORT || 3000);
+  serveStaticSpa();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.info(`Server running on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer();
+// On a serverless platform the module is imported to obtain a handler, and
+// binding a port there either throws or leaks. VERCEL is set by Vercel itself;
+// SERVERLESS=1 covers any other host. Everything else — local dev via tsx, and
+// the PM2/Hostinger deployment that runs dist/server.cjs — keeps listening
+// exactly as before.
+const isServerless = Boolean(process.env.VERCEL || process.env.SERVERLESS);
+if (!isServerless) {
+  startServer();
+}
+
+export { app };
+export default app;

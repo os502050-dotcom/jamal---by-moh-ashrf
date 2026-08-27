@@ -108,6 +108,35 @@ function resolveFirebaseAdminCredential():
       messageAr: string;
       configuredPath?: string;
     } {
+  // Serverless hosts (Vercel, Netlify, Cloudflare) have no writable place to put
+  // a key file and no metadata server to fall back on, so the credential has to
+  // arrive as an environment variable. Checked before the path so a platform
+  // deployment wins over a stale local FIREBASE_SERVICE_ACCOUNT_PATH.
+  const inlineServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (inlineServiceAccount) {
+    try {
+      // Accept both raw JSON and base64, since dashboards mangle multi-line values.
+      const decoded = inlineServiceAccount.startsWith('{')
+        ? inlineServiceAccount
+        : Buffer.from(inlineServiceAccount, 'base64').toString('utf8');
+      const parsed = JSON.parse(decoded) as Record<string, unknown>;
+      if (!parsed.project_id || !parsed.client_email || !parsed.private_key) {
+        return {
+          error: 'invalid_file',
+          message: 'FIREBASE_SERVICE_ACCOUNT_JSON is missing project_id, client_email or private_key.',
+          messageAr: 'المتغير FIREBASE_SERVICE_ACCOUNT_JSON ينقصه project_id أو client_email أو private_key.'
+        };
+      }
+      return cert(parsed as Parameters<typeof cert>[0]);
+    } catch {
+      return {
+        error: 'invalid_file',
+        message: 'FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON (or valid base64-encoded JSON).',
+        messageAr: 'المتغير FIREBASE_SERVICE_ACCOUNT_JSON ليس JSON صالحًا (ولا base64 لـ JSON صالح).'
+      };
+    }
+  }
+
   const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH?.trim();
 
   if (serviceAccountPath) {
